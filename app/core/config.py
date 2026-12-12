@@ -7,10 +7,10 @@ class Settings(BaseSettings):
 
     # Database
     postgres_user: str
+    database_url: str
     postgres_password: str
     postgres_db: str
 
-    # Auth
     # Auth
     jwt_secret_key: str
     jwt_algorithm: str = "HS256"
