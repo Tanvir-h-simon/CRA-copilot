@@ -1,0 +1,24 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class Settings(BaseSettings):
+    # App
+    app_name: str = "cra-copilot"
+    environment: str = "dev"
+
+    # Database
+    postgres_user: str
+    postgres_password: str
+    postgres_db: str
+
+    # Auth
+    # Auth
+    jwt_secret_key: str
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 60
+
+    # LLM
+    llm_api_key: str = ""
+
+    model_config = SettingsConfigDict(env_file=".env")
+
+settings = Settings()

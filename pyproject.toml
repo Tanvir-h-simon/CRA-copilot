@@ -1,7 +1,7 @@
 [project]
 name = "cra-copilot"
 version = "0.1.0"
-description = "Add your description here"
+description = "EU Cyber Resilience Act copilot: scans SBOMs against OSV.dev and CISA KEV, tracks 24h/72h/14-day reporting deadlines, and answers questions with an AI agent."
 readme = "README.md"
 authors = [
     { name = "Tanvir Hossain", email = "tanvirsimonofficial@gmail.com" }
