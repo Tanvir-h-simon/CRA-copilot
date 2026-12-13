@@ -14,6 +14,5 @@ def get_chat_model() -> ChatGoogleGenerativeAI:
         _chat_model = ChatGoogleGenerativeAI(
             model=settings.llm_model,
             google_api_key=settings.llm_api_key,
-            temperature=0,
         )
     return _chat_model

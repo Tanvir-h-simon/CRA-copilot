@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.modules.products.models import Component
+from app.modules.products.models import Component, Product
 from app.modules.scanner.models import Finding, Vulnerability
 
 
@@ -54,5 +54,18 @@ def list_findings(
     query = query.order_by(
         Vulnerability.in_kev.desc(),
         Vulnerability.cvss_score.desc().nulls_last(),
+    )
+    return list(db.scalars(query))
+
+
+def list_findings_by_cve(db: Session, cve_id: str) -> list[Finding]:
+    """All findings, in all products, for one CVE (e.g. "CVE-2023-4863")."""
+    query = (
+        select(Finding)
+        .join(Finding.component)
+        .join(Component.product)
+        .join(Finding.vulnerability)
+        .where(Vulnerability.cve_id == cve_id)
+        .order_by(Product.name)
     )
     return list(db.scalars(query))
