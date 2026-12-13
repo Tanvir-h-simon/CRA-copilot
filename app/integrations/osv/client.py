@@ -35,6 +35,17 @@ def get_vulnerability(osv_id: str) -> dict:
     return response.json()
 
 
+def get_vulnerabilities(osv_ids: list[str]) -> dict[str, dict]:
+    """Download many records, reusing one connection (much faster than many httpx.get calls)."""
+    records = {}
+    with httpx.Client(base_url=OSV_API_URL, timeout=TIMEOUT_SECONDS) as client:
+        for osv_id in osv_ids:
+            response = client.get(f"/vulns/{osv_id}")
+            response.raise_for_status()
+            records[osv_id] = response.json()
+    return records
+
+
 def find_cve_id(data: dict) -> str | None:
     all_ids = [data["id"]] + data.get("aliases", [])
     for vuln_id in all_ids:
