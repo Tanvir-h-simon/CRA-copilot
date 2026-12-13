@@ -17,6 +17,7 @@ dependencies = [
     "langchain-google-genai>=4.6.0",
     "langchain-postgres>=0.0.19",
     "langchain-text-splitters>=1.2.0",
+    "mcp>=2.3.0",
     "openai>=3.68.0",
     "psycopg[binary]>=3.3.10",
     "pwdlib[argon2]>=0.4.2",

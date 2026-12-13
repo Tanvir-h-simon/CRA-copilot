@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     embedding_dimensions: int = 768
     rag_collection: str = "cra_docs"
 
+    # MCP over HTTP (empty = /mcp is switched off)
+    mcp_api_key: str = ""
+
     model_config = SettingsConfigDict(env_file=".env")
 
 settings = Settings()

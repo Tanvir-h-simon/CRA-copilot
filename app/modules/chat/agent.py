@@ -20,6 +20,15 @@ Rules:
 - Keep answers short and clear. Use bullet points for lists."""
 
 
+RATE_LIMIT_MESSAGE = "The AI model's usage limit is reached (Gemini free tier). Please try again later."
+
+
+def is_rate_limit_error(error: Exception) -> bool:
+    """Gemini answers HTTP 429 / RESOURCE_EXHAUSTED when a quota is used up."""
+    text = str(error)
+    return "429" in text or "RESOURCE_EXHAUSTED" in text
+
+
 def run_agent(message: str, role: str, history: list[dict] | None = None) -> dict:
     """Run the agent loop once and return the final answer and the tools it used.
 
