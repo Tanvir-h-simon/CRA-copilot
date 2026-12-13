@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.db.base import Base
 from app.modules.auth.models import User
 from app.modules.products.models import Component, Product  # noqa: F401
+from app.modules.scanner.models import Finding, Vulnerability  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
