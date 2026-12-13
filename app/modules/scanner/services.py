@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.integrations.kev import client as kev_client
 from app.integrations.osv import client as osv_client
+from app.modules.incidents import services as incidents_services
 from app.modules.products import repositories as products_repositories
 from app.modules.products import services as products_services
 from app.modules.scanner import repositories
@@ -69,6 +70,10 @@ def scan_product(db: Session, product_id: int) -> ScanResult:
                 new_findings += 1
             findings_total += 1
 
+    # 3. CRA: open incidents for actively exploited vulnerabilities
+    db.flush()
+    incidents_opened = incidents_services.open_incidents_from_scan(db, product_id)
+
     db.commit()
 
     return ScanResult(
@@ -77,6 +82,7 @@ def scan_product(db: Session, product_id: int) -> ScanResult:
         findings_total=findings_total,
         new_findings=new_findings,
         kev_cve_ids=sorted(kev_cve_ids),
+        incidents_opened=incidents_opened,
     )
 
 

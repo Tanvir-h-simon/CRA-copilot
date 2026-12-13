@@ -42,3 +42,4 @@ class ScanResult(BaseModel):
     findings_total: int
     new_findings: int
     kev_cve_ids: list[str]
+    incidents_opened: int
