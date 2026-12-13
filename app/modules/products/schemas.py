@@ -36,3 +36,9 @@ class ComponentRead(BaseModel):
     version: str
     ecosystem: str
     is_direct: bool
+
+
+class SbomUploadResult(BaseModel):
+    product_id: int
+    components_saved: int
+    skipped_lines: list[str]

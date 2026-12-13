@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.modules.products.models import Component, Product
@@ -57,3 +57,17 @@ def list_components(db: Session, product_id: int) -> list[Component]:
         .order_by(Component.package_name)
     )
     return list(db.scalars(query))
+
+
+def replace_components(db: Session, product_id: int, packages: list[tuple[str, str]]) -> None:
+    db.execute(delete(Component).where(Component.product_id == product_id))
+    for name, version in packages:
+        component = Component(
+            product_id=product_id,
+            package_name=name,
+            version=version,
+            ecosystem="PyPI",
+            is_direct=True,
+        )
+        db.add(component)
+    db.commit()

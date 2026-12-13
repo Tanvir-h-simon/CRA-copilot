@@ -6,7 +6,6 @@ from app.modules.auth import repositories
 from app.modules.auth.models import User
 from app.modules.auth.schemas import UserCreate
 
-
 def register_user(db: Session, data: UserCreate) -> User:
     email = data.email.lower()
 
@@ -23,7 +22,6 @@ def register_user(db: Session, data: UserCreate) -> User:
         role = "viewer"
 
     return repositories.create_user(db, email, hash_password(data.password), role)
-
 
 def login(db: Session, email: str, password: str) -> str:
     user = repositories.get_user_by_email(db, email.lower())
@@ -43,10 +41,8 @@ def login(db: Session, email: str, password: str) -> str:
 
     return create_access_token(user.id, user.role)
 
-
 def list_users(db: Session) -> list[User]:
     return repositories.list_users(db)
-
 
 def change_user_role(db: Session, user_id: int, role: str) -> User:
     user = repositories.get_user_by_id(db, user_id)

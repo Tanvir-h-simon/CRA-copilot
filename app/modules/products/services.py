@@ -3,7 +3,10 @@ from sqlalchemy.orm import Session
 
 from app.modules.products import repositories
 from app.modules.products.models import Component, Product
-from app.modules.products.schemas import ProductCreate, ProductUpdate
+from app.modules.products.sbom import parse_requirements
+from app.modules.products.schemas import ProductCreate, ProductUpdate, SbomUploadResult
+
+MAX_SBOM_BYTES = 1_000_000  # 1 MB
 
 
 def create_product(db: Session, data: ProductCreate, owner_id: int) -> Product:
@@ -48,3 +51,35 @@ def delete_product(db: Session, product_id: int) -> None:
 def list_components(db: Session, product_id: int) -> list[Component]:
     get_product_or_404(db, product_id)
     return repositories.list_components(db, product_id)
+
+
+def upload_sbom(db: Session, product_id: int, content: bytes) -> SbomUploadResult:
+    get_product_or_404(db, product_id)
+
+    if len(content) > MAX_SBOM_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="File is too large (max 1 MB)",
+        )
+
+    try:
+        text = content.decode("utf-8")
+    except UnicodeDecodeError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="File must be a UTF-8 text file",
+        )
+
+    packages, skipped = parse_requirements(text)
+    if len(packages) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No pinned packages found. Use lines like: django==3.2.0",
+        )
+
+    repositories.replace_components(db, product_id, packages)
+    return SbomUploadResult(
+        product_id=product_id,
+        components_saved=len(packages),
+        skipped_lines=skipped,
+    )

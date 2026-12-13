@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -10,6 +10,7 @@ from app.modules.products.schemas import (
     ProductCreate,
     ProductRead,
     ProductUpdate,
+    SbomUploadResult,
 )
 
 router = APIRouter(prefix="/products", tags=["products"])
@@ -71,3 +72,14 @@ def list_components(
     user: User = Depends(get_current_user),
 ):
     return services.list_components(db, product_id)
+
+
+@router.post("/{product_id}/sbom", response_model=SbomUploadResult)
+def upload_sbom(
+    product_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("admin", "security_engineer")),
+):
+    content = file.file.read()
+    return services.upload_sbom(db, product_id, content)
