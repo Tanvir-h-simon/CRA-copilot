@@ -14,6 +14,7 @@ from langchain_core.tools import tool
 
 from app.db.session import SessionLocal
 from app.modules.incidents import services as incidents_services
+from app.modules.knowledge.store import search as search_documents
 from app.modules.products import repositories as products_repositories
 from app.modules.scanner import repositories as scanner_repositories
 from app.modules.scanner import services as scanner_services
@@ -141,7 +142,29 @@ def scan_product(product_slug: str) -> str:
         return to_json(result.model_dump())
 
 
-READ_TOOLS = [list_products, find_affected_products, list_open_incidents, get_product_security_summary]
+@tool
+def search_cra_documents(question: str) -> str:
+    """Search the official text of the EU Cyber Resilience Act (CRA, Regulation (EU) 2024/2847) for what the law says.
+    Use this for legal questions: obligations of manufacturers, reporting rules and what a report must contain,
+    definitions, essential cybersecurity requirements (Annex I), support periods, penalties.
+    Pass a clear, specific search question in English, e.g. "What must the early warning notification contain?".
+    Returns the most relevant passages with their Article or Annex. Cite them in your answer."""
+    try:
+        hits = search_documents(question, k=5)
+    except Exception as error:
+        return to_json({"error": f"Document search failed: {error}"})
+    if not hits:
+        return to_json({"results": [], "note": "No documents are indexed yet. Run scripts.ingest_docs."})
+    return to_json({"results": hits})
+
+
+READ_TOOLS = [
+    list_products,
+    find_affected_products,
+    list_open_incidents,
+    get_product_security_summary,
+    search_cra_documents,
+]
 WRITE_TOOLS = [scan_product]
 
 

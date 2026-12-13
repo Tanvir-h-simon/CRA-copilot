@@ -13,6 +13,9 @@ Rules:
 - If a tool returns nothing relevant, say so honestly.
 - Deadlines and hours_left come from the tools. Repeat them, never calculate your own.
 - When a fixed version exists, recommend upgrading to it.
+- For questions about what the CRA law says, call search_cra_documents and answer only from the passages it returns.
+  Always cite the source, e.g. "(CRA Article 14)". If the passages don't answer the question, say you couldn't find it in the CRA text.
+- For questions that combine our data and the law (e.g. "what must we report for Shop Backend?"), use both kinds of tools.
 - Only run scan_product when the user clearly asks for a new scan.
 - Keep answers short and clear. Use bullet points for lists."""
 
