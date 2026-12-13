@@ -1,0 +1,4 @@
+# Internal Tool 0.9 - only used inside the company, NOT sold in the EU (demo data)
+Pillow==9.0.0
+flask==2.0.1
+werkzeug==2.0.1
