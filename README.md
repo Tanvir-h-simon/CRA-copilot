@@ -2,6 +2,8 @@
 
 CRA Copilot helps a software company meet the vulnerability reporting duties of the EU Cyber Resilience Act (CRA). It reads the dependency list of each product, checks every package against public vulnerability databases, opens an incident as soon as an actively exploited vulnerability shows up in a product sold in the EU, and counts down the legal reporting deadlines. An AI agent answers questions about the company's products and about the regulation itself, and the same capabilities are available to other AI tools through an MCP server.
 
+**Live demo:** [cra-copilot.onrender.com](https://cra-copilot.onrender.com). Click **Try the demo** to sign in. The free instance sleeps when idle, so the first load can take up to a minute.
+
 ![Overview page](docs/images/overview.png)
 
 ## The problem
