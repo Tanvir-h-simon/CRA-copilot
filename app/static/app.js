@@ -137,7 +137,7 @@ async function start() {
   me = await api("/auth/me");
   $("avatar").textContent = me.email[0].toUpperCase();
   $("me-email").textContent = me.email;
-  $("me-role").textContent = me.role.replace("_", " ");
+  $("me-role").textContent = me.role.split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
   document.querySelectorAll(".editor-only").forEach((el) => el.classList.toggle("hidden", !canEdit()));
   $("login-view").classList.add("hidden");
   $("app-view").classList.remove("hidden");
