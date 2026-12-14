@@ -1,12 +1,8 @@
-"""Tools the AI agent may call. Each tool is a normal (async) Python function.
+"""Agent tools. Docstrings are written for the model: they decide when a tool gets called.
 
-LangChain's @tool reads the function name, the type hints and the docstring
-and turns them into the JSON schema the LLM sees. The docstring is what the
-model reads to decide WHEN to use a tool, so it is written for the model.
-
-All facts come from our database. The LLM never calculates deadlines itself.
-Tools return JSON text; errors are returned as JSON too, so the model can react to them.
+Tools return JSON text, errors included, so the model can react to them.
 """
+
 import json
 from collections import Counter
 
@@ -22,7 +18,6 @@ from app.modules.scanner import services as scanner_services
 
 
 def to_json(data) -> str:
-    # default=str turns dates into text, so json.dumps never fails on them
     return json.dumps(data, default=str)
 
 
@@ -30,18 +25,19 @@ def to_json(data) -> str:
 async def list_products() -> str:
     """List all products of the company with their slug, version and whether they are sold on the EU market.
     Use this when the user asks which products exist, or when you need a product slug for another tool."""
-    # Tools are called by the agent, not by FastAPI, so they open their own session
     async with AsyncSessionLocal() as db:
         products = await products_repositories.list_products(db, None, None, skip=0, limit=100)
-        return to_json([
-            {
-                "name": p.name,
-                "slug": p.slug,
-                "version": p.version,
-                "on_eu_market": p.on_eu_market,
-            }
-            for p in products
-        ])
+        return to_json(
+            [
+                {
+                    "name": p.name,
+                    "slug": p.slug,
+                    "version": p.version,
+                    "on_eu_market": p.on_eu_market,
+                }
+                for p in products
+            ]
+        )
 
 
 @tool
@@ -53,26 +49,34 @@ async def find_affected_products(cve_id: str) -> str:
     async with AsyncSessionLocal() as db:
         findings = await scanner_repositories.list_findings_by_cve(db, cve_id)
         if not findings:
-            return to_json({"cve_id": cve_id, "affected": [], "note": "No product is affected (based on the last scans)."})
-        return to_json({
-            "cve_id": cve_id,
-            "summary": findings[0].vulnerability.summary,
-            "affected": [
+            return to_json(
                 {
-                    "product": f.component.product.name,
-                    "product_slug": f.component.product.slug,
-                    "on_eu_market": f.component.product.on_eu_market,
-                    "package": f.component.package_name,
-                    "installed_version": f.component.version,
-                    "fixed_version": f.vulnerability.fixed_version,
-                    "severity": f.vulnerability.severity,
-                    "cvss_score": f.vulnerability.cvss_score,
-                    "actively_exploited_kev": f.vulnerability.in_kev,
-                    "finding_status": f.status,
+                    "cve_id": cve_id,
+                    "affected": [],
+                    "note": "No product is affected (based on the last scans).",
                 }
-                for f in findings
-            ],
-        })
+            )
+        return to_json(
+            {
+                "cve_id": cve_id,
+                "summary": findings[0].vulnerability.summary,
+                "affected": [
+                    {
+                        "product": f.component.product.name,
+                        "product_slug": f.component.product.slug,
+                        "on_eu_market": f.component.product.on_eu_market,
+                        "package": f.component.package_name,
+                        "installed_version": f.component.version,
+                        "fixed_version": f.vulnerability.fixed_version,
+                        "severity": f.vulnerability.severity,
+                        "cvss_score": f.vulnerability.cvss_score,
+                        "actively_exploited_kev": f.vulnerability.in_kev,
+                        "finding_status": f.status,
+                    }
+                    for f in findings
+                ],
+            }
+        )
 
 
 @tool
@@ -82,20 +86,22 @@ async def list_open_incidents() -> str:
     Negative hours_left means the deadline is already missed. Use this for questions about deadlines or what is urgent."""
     async with AsyncSessionLocal() as db:
         incidents = await incidents_services.list_incidents(db, None, None, open_only=True)
-        return to_json([
-            {
-                "incident_id": i.id,
-                "product": i.product_name,
-                "cve_id": i.cve_id,
-                "severity": i.severity,
-                "status": i.status,
-                "next_report": i.next_deadline,
-                "next_deadline_utc": i.next_deadline_at,
-                "hours_left": i.hours_left,
-                "overdue": i.overdue,
-            }
-            for i in incidents
-        ])
+        return to_json(
+            [
+                {
+                    "incident_id": i.id,
+                    "product": i.product_name,
+                    "cve_id": i.cve_id,
+                    "severity": i.severity,
+                    "status": i.status,
+                    "next_report": i.next_deadline,
+                    "next_deadline_utc": i.next_deadline_at,
+                    "hours_left": i.hours_left,
+                    "overdue": i.overdue,
+                }
+                for i in incidents
+            ]
+        )
 
 
 @tool
@@ -105,27 +111,35 @@ async def get_product_security_summary(product_slug: str) -> str:
     async with AsyncSessionLocal() as db:
         product = await products_repositories.get_product_by_slug(db, product_slug)
         if product is None:
-            return to_json({"error": f"No product with slug '{product_slug}'. Use list_products to see the slugs."})
+            return to_json(
+                {
+                    "error": f"No product with slug '{product_slug}'. Use list_products to see the slugs."
+                }
+            )
 
         components = await products_repositories.list_components(db, product.id)
-        findings = await scanner_repositories.list_findings(db, product.id, status="open", only_kev=False)
+        findings = await scanner_repositories.list_findings(
+            db, product.id, status="open", only_kev=False
+        )
         severity_counts = Counter(f.vulnerability.severity for f in findings)
         kev = sorted({f.vulnerability.cve_id for f in findings if f.vulnerability.in_kev})
         incidents = await incidents_services.list_incidents(db, product.id, None, open_only=True)
 
-        return to_json({
-            "product": product.name,
-            "version": product.version,
-            "on_eu_market": product.on_eu_market,
-            "components": len(components),
-            "open_findings": len(findings),
-            "open_findings_by_severity": dict(severity_counts),
-            "actively_exploited_cves": kev,
-            "open_incidents": [
-                {"cve_id": i.cve_id, "next_report": i.next_deadline, "hours_left": i.hours_left}
-                for i in incidents
-            ],
-        })
+        return to_json(
+            {
+                "product": product.name,
+                "version": product.version,
+                "on_eu_market": product.on_eu_market,
+                "components": len(components),
+                "open_findings": len(findings),
+                "open_findings_by_severity": dict(severity_counts),
+                "actively_exploited_cves": kev,
+                "open_incidents": [
+                    {"cve_id": i.cve_id, "next_report": i.next_deadline, "hours_left": i.hours_left}
+                    for i in incidents
+                ],
+            }
+        )
 
 
 @tool
@@ -136,7 +150,11 @@ async def scan_product(product_slug: str) -> str:
     async with AsyncSessionLocal() as db:
         product = await products_repositories.get_product_by_slug(db, product_slug)
         if product is None:
-            return to_json({"error": f"No product with slug '{product_slug}'. Use list_products to see the slugs."})
+            return to_json(
+                {
+                    "error": f"No product with slug '{product_slug}'. Use list_products to see the slugs."
+                }
+            )
         try:
             result = await scanner_services.scan_product(db, product)
         except AppError as error:
@@ -156,7 +174,9 @@ async def search_cra_documents(question: str) -> str:
     except AppError as error:
         return to_json({"error": f"Document search failed: {error.detail}"})
     if not hits:
-        return to_json({"results": [], "note": "No documents are indexed yet. Run scripts.ingest_docs."})
+        return to_json(
+            {"results": [], "note": "No documents are indexed yet. Run scripts.ingest_docs."}
+        )
     return to_json({"results": [hit.model_dump() for hit in hits]})
 
 
@@ -171,7 +191,7 @@ WRITE_TOOLS = [scan_product]
 
 
 def tools_for_role(role: str) -> list:
-    """The agent may only do what the logged-in user may do."""
+    """Only engineers and admins may let the agent start scans."""
     if role in ("admin", "security_engineer"):
         return READ_TOOLS + WRITE_TOOLS
     return READ_TOOLS

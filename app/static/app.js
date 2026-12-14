@@ -1,5 +1,4 @@
-// CRA Copilot frontend: plain JavaScript, no framework.
-// It talks only to our own API (/api/v1/...). The login token is kept in localStorage.
+// CRA Copilot frontend. Plain JavaScript against the /api/v1 endpoints.
 
 const API = "/api/v1";
 let token = localStorage.getItem("token");
@@ -15,7 +14,7 @@ const canEdit = () => me && (me.role === "admin" || me.role === "security_engine
 
 // ---------- helpers ----------
 
-// Every API call goes through here: adds the token and turns errors into readable messages
+// Adds the bearer token and turns error responses into readable messages
 async function api(path, options = {}) {
   const headers = options.headers || {};
   if (token) headers["Authorization"] = "Bearer " + token;
@@ -38,7 +37,7 @@ async function api(path, options = {}) {
   return data;
 }
 
-// Text from the API is never inserted as raw HTML (it could contain <script>)
+// Escape API text before it goes into innerHTML
 function esc(text) {
   return String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
@@ -51,7 +50,7 @@ function toast(text, bad = false) {
   setTimeout(() => div.remove(), 4000);
 }
 
-// "23:37:04" style countdown, or null if there is no deadline
+// "23:37:04" countdown, or null without a deadline
 function countdown(due) {
   if (!due) return null;
   let s = Math.floor((new Date(due) - Date.now()) / 1000);
@@ -105,7 +104,7 @@ $("login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   $("login-error").textContent = "";
   try {
-    // The login endpoint expects a form (OAuth2 standard), not JSON
+    // OAuth2 password flow expects form data
     const form = new URLSearchParams({ username: $("login-email").value, password: $("login-password").value });
     const data = await api("/auth/login", { method: "POST", body: form });
     token = data.access_token;
@@ -205,7 +204,7 @@ async function loadOverview() {
     $("ov-sub").textContent = "No actively exploited vulnerability in a product sold in the EU. Scan your products after every release.";
   } else {
     const first = due[0];
-    $("ov-title").textContent = `${due.length} CRA report${due.length > 1 ? "s" : ""} due, the first at ${fmtTime(first.next_deadline_at)}`;
+    $("ov-title").innerHTML = `${due.length} CRA report${due.length > 1 ? "s" : ""} due, the first at <span class="nowrap">${esc(fmtTime(first.next_deadline_at))}</span>`;
     $("ov-sub").textContent = `${first.product_name} has an actively exploited vulnerability (${first.cve_id}). Its next report is the ${first.next_deadline.replace("_", " ")}.`;
   }
   $("ov-stats").innerHTML = `
@@ -248,7 +247,6 @@ function productRows(list) {
     <span><i class="sev sev-MEDIUM"></i>Medium</span><span><i class="sev sev-LOW"></i>Low or unknown</span></div>`;
 }
 
-// Questions from the overview go to the agent page
 $("ov-chips").addEventListener("click", (event) => {
   const chip = event.target.closest(".chip");
   if (chip) askAgent(chip.textContent);
@@ -358,7 +356,6 @@ document.addEventListener("click", (event) => {
     `Use the incident data and list every element that CRA Article 14 requires for it. Mark unknown facts as [TO FILL IN].`);
 });
 
-// One timer updates every countdown on the page
 function tick() {
   document.querySelectorAll("[data-due]").forEach((el) => {
     const c = countdown(el.dataset.due);
@@ -548,7 +545,7 @@ $("scan-btn").addEventListener("click", async () => {
 
 // ---------- agent ----------
 
-// Small markdown: **bold**, `code` and "- " / "* " / "1. " lists (enough for the agent's answers)
+// Minimal markdown for agent answers: **bold**, `code` and lists
 function renderMarkdown(text) {
   const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, '<span class="mono">$1</span>');
   let html = "";
@@ -593,7 +590,6 @@ async function sendMessage(message) {
   const button = $("chat-form").querySelector("button");
   button.disabled = true;
   try {
-    // The server keeps the conversation; we only send its id back
     const data = await api("/chat", { method: "POST", json: { message, conversation_id: conversationId } });
     conversationId = data.conversation_id;
     thinking.remove();
@@ -616,7 +612,6 @@ $("chat-form").addEventListener("submit", (event) => {
   $("chat-input").value = "";
   sendMessage(text);
 });
-// Enter sends, Shift+Enter makes a new line
 $("chat-input").addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();

@@ -1,17 +1,9 @@
-"""Fill the database with demo data and scan it. No Swagger needed.
+"""Create a demo admin and demo products, upload their SBOMs and scan them. Idempotent."""
 
-Run from the project root:  uv run python -m scripts.seed_demo
-
-- creates the admin user admin@cra.dev / admin12345 (if no admin exists yet)
-- creates 3 demo products and uploads their requirements files
-- scans every product (OSV.dev + CISA KEV) and opens CRA incidents
-- prints a short report
-Safe to run again: existing data is reused, nothing is duplicated.
-"""
 import asyncio
 import time
 
-import app.main  # noqa: F401  (loads all models)
+import app.main  # noqa: F401  registers all models
 from app.core.security import hash_password
 from app.db.session import AsyncSessionLocal, async_engine
 from app.modules.auth import repositories as auth_repositories
@@ -55,7 +47,9 @@ async def get_or_create_admin(db) -> User:
     if admin is not None:
         print(f"Admin user: {admin.email} (already exists)")
         return admin
-    admin = await auth_repositories.create_user(db, ADMIN_EMAIL, hash_password(ADMIN_PASSWORD), "admin")
+    admin = await auth_repositories.create_user(
+        db, ADMIN_EMAIL, hash_password(ADMIN_PASSWORD), "admin"
+    )
     print(f"Admin user created: {ADMIN_EMAIL} / {ADMIN_PASSWORD}")
     return admin
 

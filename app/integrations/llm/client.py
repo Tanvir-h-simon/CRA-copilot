@@ -12,7 +12,6 @@ def _require_api_key() -> None:
 
 
 def get_chat_model() -> ChatGoogleGenerativeAI:
-    """Create the LangChain chat model the first time it is needed, then reuse it."""
     global _chat_model
     if _chat_model is None:
         _require_api_key()
@@ -24,10 +23,6 @@ def get_chat_model() -> ChatGoogleGenerativeAI:
 
 
 def get_embeddings() -> GoogleGenerativeAIEmbeddings:
-    """The embedding model: turns text into a vector of numbers (768 of them).
-
-    embed_documents() is used for our chunks, embed_query() for the user's question.
-    """
     global _embeddings
     if _embeddings is None:
         _require_api_key()
@@ -40,6 +35,5 @@ def get_embeddings() -> GoogleGenerativeAIEmbeddings:
 
 
 def is_rate_limit_error(error: Exception) -> bool:
-    """Gemini answers HTTP 429 / RESOURCE_EXHAUSTED when a quota is used up."""
     text = str(error)
     return "429" in text or "RESOURCE_EXHAUSTED" in text

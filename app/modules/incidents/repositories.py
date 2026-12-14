@@ -8,7 +8,9 @@ async def get_incident(db: AsyncSession, incident_id: int) -> Incident | None:
     return await db.get(Incident, incident_id)
 
 
-async def find_incident(db: AsyncSession, product_id: int, vulnerability_id: int) -> Incident | None:
+async def find_incident(
+    db: AsyncSession, product_id: int, vulnerability_id: int
+) -> Incident | None:
     query = select(Incident).where(
         Incident.product_id == product_id,
         Incident.vulnerability_id == vulnerability_id,
@@ -17,14 +19,13 @@ async def find_incident(db: AsyncSession, product_id: int, vulnerability_id: int
 
 
 async def add_incident(db: AsyncSession, incident: Incident) -> Incident:
-    """Add without commit (the scan commits everything together)."""
+    """Add without committing; the scan commits in one transaction."""
     db.add(incident)
     await db.flush()
     return incident
 
 
 async def save_incident(db: AsyncSession, incident: Incident) -> Incident:
-    """Commit and reload, so product and vulnerability are loaded too."""
     db.add(incident)
     await db.commit()
     await db.refresh(incident)

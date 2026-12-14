@@ -16,11 +16,11 @@ async def list_documents(
     db: AsyncSession = Depends(get_async_db),
     user: User = Depends(get_current_user),
 ):
-    """Which documents are in the knowledge base."""
+    """List the documents in the knowledge base."""
     return await services.list_documents(db)
 
 
 @router.post("/search", response_model=list[SearchHit], dependencies=[Depends(require_llm_key)])
 async def search(data: SearchRequest, user: User = Depends(get_current_user)):
-    """The retrieval step of RAG alone: the chunks closest in meaning to the question."""
+    """Return the passages closest in meaning to the question (retrieval only)."""
     return await services.search(data.question, data.k)

@@ -17,26 +17,25 @@ async def scan_product(db: AsyncSession, product: Product) -> ScanResult:
     if len(components) == 0:
         raise BadRequestError("This product has no components. Upload an SBOM first.")
 
-    # 1. Ask the outside world (OSV.dev and CISA KEV)
     packages = [(c.package_name, c.version) for c in components]
     try:
         osv_ids_per_component = await osv_client.query_batch(packages)
         kev_ids = await kev_client.get_kev_cve_ids()
 
-        # download details only for vulnerabilities we don't know yet
+        # Full records are only fetched for vulnerabilities not stored yet
         all_ids = {osv_id for ids in osv_ids_per_component for osv_id in ids}
         known_ids = await repositories.list_known_osv_ids(db, all_ids)
         records = await osv_client.get_vulnerabilities(sorted(all_ids - known_ids))
     except httpx.HTTPError:
-        raise BadGatewayError("Could not reach OSV.dev or CISA KEV. Try again later.")
+        raise BadGatewayError("Could not reach OSV.dev or CISA KEV. Try again later.") from None
 
-    # 2. Save vulnerabilities and findings
     findings_total = 0
     new_findings = 0
     kev_cve_ids = set()
 
-    for component, osv_ids in zip(components, osv_ids_per_component):
-        seen_cves = set()  # OSV often lists the same CVE twice (GHSA + PYSEC)
+    for component, osv_ids in zip(components, osv_ids_per_component, strict=True):
+        # OSV often reports one CVE twice (GHSA and PYSEC advisories)
+        seen_cves = set()
 
         for osv_id in osv_ids:
             vulnerability = await repositories.get_vulnerability_by_osv_id(db, osv_id)
@@ -49,7 +48,7 @@ async def scan_product(db: AsyncSession, product: Product) -> ScanResult:
                     continue
                 seen_cves.add(vulnerability.cve_id)
 
-            # KEV can change every day, so we update the flag on every scan
+            # KEV changes daily, so the flag is refreshed on every scan
             vulnerability.in_kev = vulnerability.cve_id in kev_ids
             if vulnerability.in_kev:
                 kev_cve_ids.add(vulnerability.cve_id)
@@ -60,11 +59,8 @@ async def scan_product(db: AsyncSession, product: Product) -> ScanResult:
                 new_findings += 1
             findings_total += 1
 
-    # 3. CRA: open incidents for actively exploited vulnerabilities
     await db.flush()
     incidents_opened = await incidents_services.open_incidents_from_scan(db, product)
-
-    # everything above is saved together (one transaction)
     await db.commit()
 
     return ScanResult(

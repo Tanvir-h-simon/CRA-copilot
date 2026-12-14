@@ -1,7 +1,5 @@
-"""Try the retrieval step alone (no chat model): which chunks match a question?
+"""Show the passages the retriever returns for a question, without the chat model."""
 
-Run:  uv run python -m scripts.rag_search "What must the early warning contain?"
-"""
 import asyncio
 import sys
 
@@ -9,7 +7,11 @@ from app.modules.knowledge import services as knowledge_services
 
 
 async def main() -> None:
-    question = sys.argv[1] if len(sys.argv) > 1 else "When must a manufacturer report an actively exploited vulnerability?"
+    question = (
+        sys.argv[1]
+        if len(sys.argv) > 1
+        else "When must a manufacturer report an actively exploited vulnerability?"
+    )
     print(f"Question: {question}\n")
     hits = await knowledge_services.search(question, k=5)
     for i, hit in enumerate(hits, start=1):

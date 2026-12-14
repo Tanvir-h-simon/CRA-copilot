@@ -15,12 +15,9 @@ class Product(Base):
     version: Mapped[str] = mapped_column(String(50))
     on_eu_market: Mapped[bool] = mapped_column(default=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    # passive_deletes: let Postgres delete the components (ON DELETE CASCADE),
-    # so SQLAlchemy doesn't have to load them first (async can't lazy-load)
+    # Postgres deletes the components via ON DELETE CASCADE, nothing is loaded first
     components: Mapped[list["Component"]] = relationship(
         back_populates="product", cascade="all, delete-orphan", passive_deletes=True
     )
@@ -38,5 +35,4 @@ class Component(Base):
     ecosystem: Mapped[str] = mapped_column(String(50), default="PyPI")
     is_direct: Mapped[bool] = mapped_column(default=True)
 
-    # lazy="selectin": load the product together with the component (async needs eager loading)
     product: Mapped["Product"] = relationship(back_populates="components", lazy="selectin")

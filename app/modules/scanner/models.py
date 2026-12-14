@@ -27,7 +27,9 @@ class Vulnerability(Base):
 class Finding(Base):
     __tablename__ = "findings"
     __table_args__ = (
-        UniqueConstraint("component_id", "vulnerability_id", name="uq_findings_component_vulnerability"),
+        UniqueConstraint(
+            "component_id", "vulnerability_id", name="uq_findings_component_vulnerability"
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -38,11 +40,7 @@ class Finding(Base):
         ForeignKey("vulnerabilities.id", ondelete="CASCADE"), index=True
     )
     status: Mapped[str] = mapped_column(String(20), default="open")
-    found_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    found_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    # lazy="selectin": load component and vulnerability together with the finding
-    # (async SQLAlchemy can't load them later on attribute access)
     component: Mapped[Component] = relationship(lazy="selectin")
     vulnerability: Mapped[Vulnerability] = relationship(lazy="selectin")

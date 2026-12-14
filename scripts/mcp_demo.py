@@ -1,7 +1,5 @@
-"""Test the MCP server like an AI app would: start it over stdio and call it.
+"""Start the MCP server over stdio like an AI client would, and call a tool and a resource."""
 
-Run:  uv run python -m scripts.mcp_demo
-"""
 import asyncio
 import sys
 
@@ -10,7 +8,6 @@ from mcp.client.stdio import stdio_client
 
 
 async def main() -> None:
-    # Start "python -m app.mcp_server" as a child process, exactly like Claude Desktop does
     params = StdioServerParameters(command=sys.executable, args=["-m", "app.mcp_server"])
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
@@ -30,4 +27,5 @@ async def main() -> None:
             print("\ncra://incidents/open ->", resource.contents[0].text[:300], "...")
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

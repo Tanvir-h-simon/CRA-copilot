@@ -17,10 +17,10 @@ down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-# Go forward
+
 def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
 
-# Downgrade
+
 def downgrade() -> None:
     op.execute("DROP EXTENSION IF EXISTS vector")

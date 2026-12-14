@@ -10,5 +10,4 @@ async def get_finding_or_404(
     finding_id: int,
     db: AsyncSession = Depends(get_async_db),
 ) -> Finding:
-    """Path dependency: turns {finding_id} into a Finding, or answers 404."""
     return await services.get_finding_or_404(db, finding_id)

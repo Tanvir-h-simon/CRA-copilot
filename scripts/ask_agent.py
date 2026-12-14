@@ -1,12 +1,9 @@
-"""Ask the CRA Copilot agent a question from the terminal (no Swagger needed).
+"""Ask the agent a question from the command line: ask_agent "<question>" [role]"""
 
-Run:  uv run python -m scripts.ask_agent "Which of our products are affected by CVE-2023-4863?"
-Optional role (default admin):  uv run python -m scripts.ask_agent "Rescan shop-backend" viewer
-"""
 import asyncio
 import sys
 
-import app.main  # noqa: F401  (loads all models)
+import app.main  # noqa: F401  registers all models
 from app.db.session import async_engine
 from app.integrations.llm.client import is_rate_limit_error
 from app.modules.chat.agent import run_agent
@@ -23,7 +20,7 @@ async def main() -> None:
         result = await run_agent(question, role)
     except Exception as error:
         if is_rate_limit_error(error):
-            raise SystemExit(RATE_LIMIT_MESSAGE)
+            raise SystemExit(RATE_LIMIT_MESSAGE) from None
         raise
     finally:
         await async_engine.dispose()

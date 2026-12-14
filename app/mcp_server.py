@@ -1,11 +1,9 @@
-"""MCP server: lets other AI apps (Claude Desktop, Cursor, ...) use cra-copilot.
+"""MCP server exposing CRA Copilot to other AI clients.
 
-MCP (Model Context Protocol) is a standard way to offer tools, resources and
-prompts to ANY AI app. We reuse the same tool functions as our own agent.
-
-Run for Claude Desktop (stdio):  uv run python -m app.mcp_server
-Over HTTP it is mounted inside FastAPI at /mcp (see app/main.py).
+stdio: python -m app.mcp_server
+HTTP:  mounted at /mcp by app.main when MCP_API_KEY is set
 """
+
 from mcp.server.mcpserver import MCPServer
 
 from app.modules.chat import tools
@@ -20,10 +18,7 @@ mcp = MCPServer(
 )
 
 
-# ---------- Tools (the AI app can call these) ----------
-# Only READ tools: an MCP client is not logged in as one of our users,
-# so it must not be able to start scans or change data.
-
+# MCP clients are not app users, so only read-only tools are exposed
 @mcp.tool()
 async def list_products() -> str:
     """List all products with their slug, version and whether they are sold on the EU market."""
@@ -54,8 +49,6 @@ async def search_cra_documents(question: str) -> str:
     return await tools.search_cra_documents.ainvoke({"question": question})
 
 
-# ---------- Resources (data the AI app can read, like a file) ----------
-
 @mcp.resource("cra://incidents/open", mime_type="application/json")
 async def open_incidents_resource() -> str:
     """All open CRA incidents with their deadlines."""
@@ -67,8 +60,6 @@ async def products_resource() -> str:
     """All products of the company."""
     return await tools.list_products.ainvoke({})
 
-
-# ---------- Prompts (ready-made instructions the user can pick) ----------
 
 @mcp.prompt()
 def draft_early_warning(product_slug: str) -> str:
@@ -83,4 +74,4 @@ def draft_early_warning(product_slug: str) -> str:
 
 
 if __name__ == "__main__":
-    mcp.run()  # stdio: the AI app starts this process and talks to it over stdin/stdout
+    mcp.run()

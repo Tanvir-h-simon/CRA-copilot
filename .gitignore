@@ -9,11 +9,12 @@ venv/
 # Secrets
 .env
 
-# Editors / OS
+# Editors and OS
 .vscode/
 .idea/
 .DS_Store
 
-# Tests and tools
+# Tools
 .pytest_cache/
+.ruff_cache/
 .coverage

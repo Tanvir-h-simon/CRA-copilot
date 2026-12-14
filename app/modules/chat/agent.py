@@ -1,4 +1,3 @@
-"""The AI agent itself: model + tools + system prompt, run by LangChain's agent loop."""
 from langchain.agents import create_agent
 from langchain_core.messages import AIMessage
 
@@ -23,9 +22,9 @@ Rules:
 
 
 async def run_agent(message: str, role: str, history: list[dict] | None = None) -> dict:
-    """Run the agent loop once and return the final answer and the tools it used.
+    """Run the agent loop and return the final answer and the names of the tools it called.
 
-    history: earlier messages as [{"role": "user" | "assistant", "content": "..."}]
+    history holds earlier turns as {"role": "user" | "assistant", "content": str}.
     """
     agent = create_agent(
         model=get_chat_model(),
@@ -36,7 +35,6 @@ async def run_agent(message: str, role: str, history: list[dict] | None = None) 
     messages = list(history or [])
     messages.append({"role": "user", "content": message})
 
-    # ainvoke() runs the full loop: model -> tool -> model -> ... -> final answer
     result = await agent.ainvoke({"messages": messages})
 
     tools_used = []

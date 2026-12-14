@@ -53,9 +53,7 @@ async def delete_product(db: AsyncSession, product: Product) -> None:
 
 async def list_components(db: AsyncSession, product_id: int) -> list[Component]:
     query = (
-        select(Component)
-        .where(Component.product_id == product_id)
-        .order_by(Component.package_name)
+        select(Component).where(Component.product_id == product_id).order_by(Component.package_name)
     )
     result = await db.scalars(query)
     return list(result)

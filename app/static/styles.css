@@ -1,4 +1,4 @@
-/* ---------- Colours: 4 themes x light/dark, all as CSS variables ---------- */
+/* ---------- Themes: 4 accents x light/dark ---------- */
 :root {
   --ground: #00463c;  --signal: #c9f27a;          /* band colour + bright accent */
   --bg: #ffffff;      --ink: #10201c;  --muted: #50635d;
@@ -69,7 +69,7 @@ input, textarea, select { font: inherit; font-size: 16px; color: var(--ink); bac
 .sev-CRITICAL { background: var(--crit); } .sev-HIGH { background: var(--high); }
 .sev-MEDIUM { background: var(--med); } .sev-LOW, .sev-UNKNOWN { background: var(--low); }
 
-/* ---------- Band (the deep coloured header) ---------- */
+/* ---------- Band ---------- */
 .band { background: var(--ground); color: var(--band-ink); padding: 14px max(4vw, 16px) 34px; transition: background .2s; }
 .band p { color: var(--band-muted); max-width: 640px; }
 .logo { display: flex; align-items: center; gap: 10px; font: 700 20px "Inter Tight", sans-serif; }
@@ -93,6 +93,8 @@ input, textarea, select { font: inherit; font-size: 16px; color: var(--ink); bac
 
 .hero { display: flex; flex-wrap: wrap; gap: 24px 40px; align-items: flex-end; }
 .hero-text { flex: 1 1 420px; }
+.nowrap { white-space: nowrap; }
+#ov-title { white-space: nowrap; font-size: clamp(24px, 3.3vw, 46px); overflow: hidden; text-overflow: ellipsis; margin-bottom: 12px; }
 .hero-stats { flex: 1 1 360px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .hero-stats b { display: block; font: 700 44px/1.1 "Inter Tight", sans-serif; }
 .hero-stats span { color: var(--band-muted); font-size: 14px; }
@@ -228,6 +230,7 @@ main { padding: 30px max(4vw, 16px) 60px; max-width: 1320px; margin: 0 auto; }
   .risk-row { grid-template-columns: minmax(0, 1fr) 60px; }
   .risk-row .tagcell, .risk-row .bar { grid-column: 1 / -1; }
   .hero-stats b { font-size: 34px; }
+  #ov-title { white-space: normal; }
   .d-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .incident { grid-template-columns: 1fr; }
   .incident .count { text-align: left; }
@@ -235,7 +238,7 @@ main { padding: 30px max(4vw, 16px) 60px; max-width: 1320px; margin: 0 auto; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
-/* In dark mode the deep band colour is too close to the page, so buttons use the bright accent */
+/* Dark mode: solid controls use the signal colour for contrast */
 :root[data-theme="dark"] .btn.solid,
 :root[data-theme="dark"] .chip.active,
 :root[data-theme="dark"] .msg.user { background: var(--signal); border-color: var(--signal); color: var(--ground); }

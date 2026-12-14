@@ -14,7 +14,6 @@ async def get_vulnerability_by_osv_id(db: AsyncSession, osv_id: str) -> Vulnerab
 
 
 async def list_known_osv_ids(db: AsyncSession, osv_ids: set[str]) -> set[str]:
-    """Which of these OSV IDs are already in our database? (one query instead of one per ID)"""
     if not osv_ids:
         return set()
     result = await db.scalars(select(Vulnerability.osv_id).where(Vulnerability.osv_id.in_(osv_ids)))
@@ -72,7 +71,6 @@ async def list_findings(
 
 
 async def list_findings_by_cve(db: AsyncSession, cve_id: str) -> list[Finding]:
-    """All findings, in all products, for one CVE (e.g. "CVE-2023-4863")."""
     query = (
         select(Finding)
         .join(Finding.component)

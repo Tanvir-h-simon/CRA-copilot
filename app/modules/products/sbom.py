@@ -1,14 +1,15 @@
 def normalize_name(name: str) -> str:
-    # PyPI treats "Django", "django" and "dj_ango"/"dj-ango" style names the same
+    """PEP 503 style: case, "_" and "." don't matter in PyPI names."""
     return name.strip().lower().replace("_", "-").replace(".", "-")
 
 
 def parse_requirements(text: str) -> tuple[list[tuple[str, str]], list[str]]:
+    """Return the pinned (name, version) pairs of a requirements.txt and the lines skipped."""
     packages: dict[str, str] = {}
     skipped: list[str] = []
 
     for raw_line in text.splitlines():
-        # remove comments, environment markers and line-continuation backslashes
+        # Drop comments, environment markers and line continuations
         line = raw_line.split("#")[0].split(";")[0].strip().rstrip("\\").strip()
 
         if line == "" or line.startswith("-"):

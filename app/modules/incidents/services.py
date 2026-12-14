@@ -23,14 +23,13 @@ def new_incident(product_id: int, vulnerability_id: int, aware_at: datetime) -> 
 
 
 async def open_incidents_from_scan(db: AsyncSession, product: Product) -> int:
-    """After a scan: open an incident for every open KEV finding of an EU product.
-
-    Does not commit: the scan commits everything together.
-    """
+    """Open an incident for each open KEV finding of an EU product. Does not commit."""
     if not product.on_eu_market:
-        return 0  # the CRA only applies to products sold in the EU
+        return 0
 
-    kev_findings = await scanner_repositories.list_findings(db, product.id, status="open", only_kev=True)
+    kev_findings = await scanner_repositories.list_findings(
+        db, product.id, status="open", only_kev=True
+    )
     opened = 0
     for finding in kev_findings:
         existing = await repositories.find_incident(db, product.id, finding.vulnerability_id)
@@ -42,7 +41,7 @@ async def open_incidents_from_scan(db: AsyncSession, product: Product) -> int:
 
 
 def to_incident_read(incident: Incident) -> IncidentRead:
-    """Add the live clock fields (next report, hours left) to an incident. Pure Python, no AI."""
+    """Build the response, including the live next deadline and hours left."""
     now = clocks.utc_now()
     deadline_name, deadline_at = clocks.next_deadline(
         incident.status,
@@ -102,7 +101,9 @@ async def list_incidents(
     return [to_incident_read(incident) for incident in incidents]
 
 
-async def update_incident(db: AsyncSession, incident: Incident, data: IncidentUpdate) -> IncidentRead:
+async def update_incident(
+    db: AsyncSession, incident: Incident, data: IncidentUpdate
+) -> IncidentRead:
     if data.status is not None:
         incident.status = data.status
     if data.fix_available_at is not None:

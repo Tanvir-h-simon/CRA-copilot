@@ -11,9 +11,7 @@ class HistoryMessage(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
-    # Multi-turn, two ways:
-    # 1. send earlier messages in "history" (the client keeps them), or
-    # 2. send the "conversation_id" from an earlier answer, and the server loads the history itself
+    # Continue a conversation either with client-side history or with a stored conversation_id
     history: list[HistoryMessage] = Field(default_factory=list, max_length=20)
     conversation_id: str | None = Field(default=None, max_length=36)
 

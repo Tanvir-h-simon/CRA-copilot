@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
-  <!-- Apply the saved theme and colours before the page paints, so it doesn't flash -->
+  <!-- Apply the saved theme before first paint -->
   <script>
     document.documentElement.dataset.theme = localStorage.getItem("theme") ||
       (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
@@ -75,11 +75,10 @@
       </div>
     </header>
 
-    <!-- Band content, one block per page -->
     <div data-band="overview" class="band-body">
+      <h1 id="ov-title">Loading...</h1>
       <div class="hero">
         <div class="hero-text">
-          <h1 id="ov-title">Loading...</h1>
           <p id="ov-sub"></p>
         </div>
         <div id="ov-stats" class="hero-stats"></div>

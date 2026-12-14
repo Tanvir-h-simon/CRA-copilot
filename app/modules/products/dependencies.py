@@ -10,5 +10,4 @@ async def get_product_or_404(
     product_id: int,
     db: AsyncSession = Depends(get_async_db),
 ) -> Product:
-    """Path dependency: turns {product_id} into a Product, or answers 404."""
     return await services.get_product_or_404(db, product_id)

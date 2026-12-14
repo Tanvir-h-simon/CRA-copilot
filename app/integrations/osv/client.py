@@ -12,9 +12,7 @@ async def query_batch(packages: list[tuple[str, str]], ecosystem: str = "PyPI") 
     """For each (name, version) pair, return the list of OSV IDs that affect it."""
     queries = []
     for name, version in packages:
-        queries.append(
-            {"package": {"name": name, "ecosystem": ecosystem}, "version": version}
-        )
+        queries.append({"package": {"name": name, "ecosystem": ecosystem}, "version": version})
 
     async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
         response = await client.post(f"{OSV_API_URL}/querybatch", json={"queries": queries})
@@ -29,10 +27,7 @@ async def query_batch(packages: list[tuple[str, str]], ecosystem: str = "PyPI") 
 
 
 async def get_vulnerabilities(osv_ids: list[str]) -> dict[str, dict]:
-    """Download many vulnerability records at the same time (async + gather).
-
-    A semaphore allows at most MAX_PARALLEL downloads at once, to be polite to OSV.dev.
-    """
+    """Fetch full OSV records concurrently, at most MAX_PARALLEL requests at a time."""
     semaphore = asyncio.Semaphore(MAX_PARALLEL)
 
     async with httpx.AsyncClient(base_url=OSV_API_URL, timeout=TIMEOUT_SECONDS) as client:
@@ -95,7 +90,7 @@ def find_fixed_version(data: dict, package_name: str) -> str | None:
 
 
 def to_vulnerability_info(data: dict, package_name: str) -> dict:
-    """Turn a raw OSV record into the fields of our Vulnerability table."""
+    """Map a raw OSV record to the columns of the Vulnerability table."""
     extra = data.get("database_specific") or {}
     cvss_score = find_cvss_score(data)
 
@@ -106,7 +101,6 @@ def to_vulnerability_info(data: dict, package_name: str) -> dict:
         severity = score_to_severity(cvss_score)
 
     cwe_ids = extra.get("cwe_ids") or []
-
     summary = data.get("summary") or data.get("details", "")[:300]
 
     return {

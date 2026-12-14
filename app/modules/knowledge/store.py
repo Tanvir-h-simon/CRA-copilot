@@ -1,9 +1,5 @@
-"""The vector store: our chunks + their embeddings, saved in Postgres (pgvector).
+"""pgvector store, managed by langchain-postgres (langchain_pg_collection, langchain_pg_embedding)."""
 
-langchain-postgres creates and manages two tables by itself:
-  langchain_pg_collection  (one row per collection, ours is "cra_docs")
-  langchain_pg_embedding   (one row per chunk: text, metadata, vector)
-"""
 from langchain_postgres import PGVector
 
 from app.core.config import settings
@@ -26,10 +22,7 @@ def get_vector_store() -> PGVector:
 
 
 def search(query: str, k: int = 5) -> list[dict]:
-    """Find the k chunks whose meaning is closest to the question.
-
-    score = cosine distance: 0 means identical meaning, bigger means less similar.
-    """
+    """Return the k nearest chunks with their cosine distance (0 = identical meaning)."""
     results = get_vector_store().similarity_search_with_score(query, k=k)
     return [
         {

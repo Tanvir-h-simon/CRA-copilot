@@ -1,18 +1,14 @@
-"""Index the CRA documents for RAG: PDF -> chunks -> embeddings -> pgvector.
+"""Index the documents in data/docs into the pgvector knowledge base."""
 
-Run (again whenever the PDFs change):  uv run python -m scripts.ingest_docs
-The logic lives in app/modules/knowledge/services.py; this script only starts it.
-"""
 import asyncio
 import time
 from pathlib import Path
 
-import app.main  # noqa: F401  (loads all models)
+import app.main  # noqa: F401  registers all models
 from app.db.session import AsyncSessionLocal, async_engine
 from app.modules.knowledge import services as knowledge_services
 
 DOCS_DIR = Path("data/docs")
-# file name -> how the source is shown in answers
 SOURCES = {
     "cra-regulation-2024-2847.pdf": "CRA (Regulation (EU) 2024/2847)",
 }

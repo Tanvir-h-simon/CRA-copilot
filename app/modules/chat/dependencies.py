@@ -13,5 +13,4 @@ async def get_conversation_or_404(
     db: AsyncSession = Depends(get_async_db),
     user: User = Depends(get_current_user),
 ) -> list[ChatMessage]:
-    """Path dependency: the messages of one of the current user's conversations, or 404."""
     return await services.get_conversation_or_404(db, user, conversation_id)

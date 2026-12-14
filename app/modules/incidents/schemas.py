@@ -15,7 +15,7 @@ IncidentStatus = Literal[
 class IncidentCreate(BaseModel):
     product_id: int
     vulnerability_id: int
-    aware_at: datetime | None = None  # default: now
+    aware_at: datetime | None = None
 
 
 class IncidentUpdate(BaseModel):

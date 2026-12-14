@@ -14,8 +14,15 @@ async def add_exchange(
     answer: str,
     tools_used: list[str],
 ) -> None:
-    """Save the user's question and the agent's answer together."""
-    db.add(ChatMessage(conversation_id=conversation_id, user_id=user_id, role="user", content=question, tools_used=[]))
+    db.add(
+        ChatMessage(
+            conversation_id=conversation_id,
+            user_id=user_id,
+            role="user",
+            content=question,
+            tools_used=[],
+        )
+    )
     db.add(
         ChatMessage(
             conversation_id=conversation_id,
@@ -28,8 +35,9 @@ async def add_exchange(
     await db.commit()
 
 
-async def list_conversation(db: AsyncSession, conversation_id: str, user_id: int) -> list[ChatMessage]:
-    """The messages of one conversation, only if it belongs to this user."""
+async def list_conversation(
+    db: AsyncSession, conversation_id: str, user_id: int
+) -> list[ChatMessage]:
     query = (
         select(ChatMessage)
         .where(ChatMessage.conversation_id == conversation_id, ChatMessage.user_id == user_id)

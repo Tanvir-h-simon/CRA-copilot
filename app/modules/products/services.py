@@ -6,7 +6,7 @@ from app.modules.products.models import Component, Product
 from app.modules.products.sbom import parse_requirements
 from app.modules.products.schemas import ProductCreate, ProductUpdate, SbomUploadResult
 
-MAX_SBOM_BYTES = 1_000_000  # 1 MB
+MAX_SBOM_BYTES = 1_000_000
 
 
 async def create_product(db: AsyncSession, data: ProductCreate, owner_id: int) -> Product:
@@ -52,7 +52,6 @@ async def list_components(db: AsyncSession, product: Product) -> list[Component]
 
 
 async def replace_sbom(db: AsyncSession, product: Product, text: str) -> SbomUploadResult:
-    """Parse a requirements.txt text and replace the product's components."""
     packages, skipped = parse_requirements(text)
     if len(packages) == 0:
         raise BadRequestError("No pinned packages found. Use lines like: django==3.2.0")
@@ -72,6 +71,6 @@ async def upload_sbom(db: AsyncSession, product: Product, content: bytes) -> Sbo
     try:
         text = content.decode("utf-8")
     except UnicodeDecodeError:
-        raise BadRequestError("File must be a UTF-8 text file")
+        raise BadRequestError("File must be a UTF-8 text file") from None
 
     return await replace_sbom(db, product, text)

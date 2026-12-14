@@ -1,19 +1,18 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
-# EU Cyber Resilience Act, Article 14 (actively exploited vulnerabilities)
+# Regulation (EU) 2024/2847, Article 14
 EARLY_WARNING_HOURS = 24
 NOTIFICATION_HOURS = 72
 FINAL_REPORT_DAYS = 14
 
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def as_utc(value: datetime) -> datetime:
-    """Make sure a datetime has a timezone (some databases return it without one)."""
     if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
+        return value.replace(tzinfo=UTC)
     return value
 
 
@@ -35,13 +34,14 @@ def next_deadline(
     notification_due: datetime,
     final_report_due: datetime | None,
 ) -> tuple[str | None, datetime | None]:
-    """Which report is due next, based on what was already sent."""
+    """Return the next report and its deadline for an incident status."""
     if status == "open":
         return "early_warning", early_warning_due
     if status == "early_warning_sent":
         return "notification", notification_due
     if status == "notification_sent":
-        return "final_report", final_report_due  # None until a fix is available
+        # final_report_due stays None until a fix is available
+        return "final_report", final_report_due
     return None, None
 
 

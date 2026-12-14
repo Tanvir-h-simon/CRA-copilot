@@ -13,7 +13,7 @@ async def register_user(db: AsyncSession, data: UserCreate) -> User:
     if await repositories.get_user_by_email(db, email) is not None:
         raise ConflictError("Email already registered")
 
-    # The very first user becomes admin, everyone after that is a viewer
+    # The first account bootstraps the system as admin
     role = "admin" if await repositories.count_users(db) == 0 else "viewer"
 
     return await repositories.create_user(db, email, hash_password(data.password), role)
@@ -22,8 +22,7 @@ async def register_user(db: AsyncSession, data: UserCreate) -> User:
 async def login(db: AsyncSession, email: str, password: str) -> str:
     user = await repositories.get_user_by_email(db, email.lower())
 
-    # Same message for "unknown email" and "wrong password",
-    # so an attacker can't find out which emails are registered
+    # One message for both cases, so registered emails can't be probed
     if user is None or not verify_password(password, user.password_hash):
         raise UnauthorizedError("Incorrect email or password")
 

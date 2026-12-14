@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 
@@ -18,10 +18,10 @@ async def download_kev_cve_ids() -> set[str]:
 
 
 async def get_kev_cve_ids() -> set[str]:
-    """Return the KEV CVE IDs, downloading them at most every CACHE_HOURS hours."""
+    """Return the CISA KEV CVE IDs, cached for CACHE_HOURS."""
     global _cached_ids, _cached_at
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if _cached_at is None or now - _cached_at > timedelta(hours=CACHE_HOURS):
         _cached_ids = await download_kev_cve_ids()
         _cached_at = now

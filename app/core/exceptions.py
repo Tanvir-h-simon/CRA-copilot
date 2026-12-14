@@ -1,12 +1,5 @@
-"""Our own error types.
-
-Services raise these (they only say WHAT went wrong).
-app/core/error_handlers.py turns them into HTTP responses (HOW it is shown).
-"""
-
-
 class AppError(Exception):
-    """Base class: every custom error has an HTTP status code and a message."""
+    """Base error. Raised by services, turned into a JSON response by the error handlers."""
 
     status_code = 500
     default_detail = "Something went wrong"
@@ -57,7 +50,5 @@ class PayloadTooLargeError(AppError):
 
 
 class BadGatewayError(AppError):
-    """An outside service (OSV.dev, CISA KEV, the LLM) failed."""
-
     status_code = 502
     default_detail = "An external service failed, please try again later"

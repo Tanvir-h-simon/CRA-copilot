@@ -1,8 +1,8 @@
-"""RAG logic: index documents (ingest) and find the chunks that match a question (search)."""
 import asyncio
 from collections.abc import Callable
 from pathlib import Path
 
+from langchain_core.documents import Document as LangchainDocument
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadGatewayError, RateLimitError, ServiceUnavailableError
@@ -12,26 +12,23 @@ from app.modules.knowledge.models import Document
 from app.modules.knowledge.schemas import SearchHit
 from app.modules.knowledge.splitter import load_and_split
 
-# Gemini free tier allows 30,000 embedding tokens per minute.
-# One chunk is about 400 tokens, so 20 chunks (~8,000 tokens) every 20 seconds stays safely below it.
+# About 8,000 tokens per batch keeps ingestion under the Gemini free-tier limit of 30,000/min
 BATCH_SIZE = 20
 PAUSE_SECONDS = 20
 
 
 async def search(question: str, k: int = 5) -> list[SearchHit]:
-    """Embed the question and return the k most similar chunks.
-
-    The vector store library is synchronous, so it runs in a worker thread
-    (asyncio.to_thread) and doesn't block the event loop.
-    """
+    """Return the k chunks closest to the question. PGVector is sync, so it runs in a thread."""
     try:
         hits = await asyncio.to_thread(store.search, question, k)
-    except RuntimeError as error:  # LLM_API_KEY missing
-        raise ServiceUnavailableError(str(error))
+    except RuntimeError as error:
+        raise ServiceUnavailableError(str(error)) from None
     except Exception as error:
         if is_rate_limit_error(error):
-            raise RateLimitError("The embedding model's usage limit is reached. Try again later.")
-        raise BadGatewayError("The embedding model failed. Try again later.")
+            raise RateLimitError(
+                "The embedding model's usage limit is reached. Try again later."
+            ) from None
+        raise BadGatewayError("The embedding model failed. Try again later.") from error
     return [SearchHit(**hit) for hit in hits]
 
 
@@ -39,7 +36,11 @@ async def list_documents(db: AsyncSession) -> list[Document]:
     return await repositories.list_documents(db)
 
 
-async def _embed_with_retry(batch, attempts: int = 4, on_progress: Callable[[str], None] = print) -> None:
+async def _embed_with_retry(
+    batch: list[LangchainDocument],
+    attempts: int = 4,
+    on_progress: Callable[[str], None] = print,
+) -> None:
     vector_store = store.get_vector_store()
     for attempt in range(1, attempts + 1):
         try:
@@ -58,11 +59,10 @@ async def ingest_all(
     sources: dict[str, str],
     on_progress: Callable[[str], None] = print,
 ) -> list[Document]:
-    """Rebuild the whole knowledge base from the PDFs (safe to run again, no duplicates).
+    """Rebuild the knowledge base from scratch. Safe to run again.
 
-    sources: file name -> name shown in answers, e.g. {"cra.pdf": "CRA (Regulation (EU) 2024/2847)"}
+    sources maps a file name in docs_dir to the source name cited in answers.
     """
-    # 1. Split every PDF into labelled chunks
     chunks_per_file = {}
     for file_name, source_name in sources.items():
         path = docs_dir / file_name
@@ -77,13 +77,11 @@ async def ingest_all(
     if not chunks_per_file:
         raise ServiceUnavailableError("No documents found. Put the PDFs in data/docs first.")
 
-    # 2. Start fresh: empty the vector collection and the documents table
     vector_store = store.get_vector_store()
     await asyncio.to_thread(vector_store.delete_collection)
     await asyncio.to_thread(vector_store.create_collection)
     await repositories.delete_all_documents(db)
 
-    # 3. Embed in small batches (free tier rate limit) and record each document
     created = []
     for file_name, docs in chunks_per_file.items():
         for i in range(0, len(docs), BATCH_SIZE):
