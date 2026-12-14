@@ -1,29 +1,41 @@
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.auth.models import User
 
-def get_user_by_email(db: Session, email: str) -> User | None:
-    return db.scalar(select(User).where(User.email == email))
 
-def count_users(db: Session) -> int:
-    return db.scalar(select(func.count()).select_from(User))
+async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
+    return await db.scalar(select(User).where(User.email == email))
 
-def create_user(db: Session, email: str, password_hash: str, role: str) -> User:
+
+async def get_user_by_id(db: AsyncSession, user_id: int) -> User | None:
+    return await db.get(User, user_id)
+
+
+async def get_first_admin(db: AsyncSession) -> User | None:
+    query = select(User).where(User.role == "admin").order_by(User.id).limit(1)
+    return await db.scalar(query)
+
+
+async def count_users(db: AsyncSession) -> int:
+    return await db.scalar(select(func.count()).select_from(User))
+
+
+async def create_user(db: AsyncSession, email: str, password_hash: str, role: str) -> User:
     user = User(email=email, password_hash=password_hash, role=role)
     db.add(user)
-    db.commit()
-    db.refresh(user)
+    await db.commit()
+    await db.refresh(user)
     return user
 
-def get_user_by_id(db: Session, user_id: int) -> User | None:
-    return db.get(User, user_id)
 
-def list_users(db: Session) -> list[User]:
-    return list(db.scalars(select(User).order_by(User.id)))
+async def list_users(db: AsyncSession) -> list[User]:
+    result = await db.scalars(select(User).order_by(User.id))
+    return list(result)
 
-def update_user_role(db: Session, user: User, role: str) -> User:
+
+async def update_user_role(db: AsyncSession, user: User, role: str) -> User:
     user.role = role
-    db.commit()
-    db.refresh(user)
+    await db.commit()
+    await db.refresh(user)
     return user

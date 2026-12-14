@@ -44,3 +44,20 @@ class RateLimitError(AppError):
 class ServiceUnavailableError(AppError):
     status_code = 503
     default_detail = "Service unavailable"
+
+
+class BadRequestError(AppError):
+    status_code = 400
+    default_detail = "Bad request"
+
+
+class PayloadTooLargeError(AppError):
+    status_code = 413
+    default_detail = "Request body is too large"
+
+
+class BadGatewayError(AppError):
+    """An outside service (OSV.dev, CISA KEV, the LLM) failed."""
+
+    status_code = 502
+    default_detail = "An external service failed, please try again later"

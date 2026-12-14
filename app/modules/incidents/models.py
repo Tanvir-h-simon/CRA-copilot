@@ -34,5 +34,6 @@ class Incident(Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
-    product: Mapped[Product] = relationship()
-    vulnerability: Mapped[Vulnerability] = relationship()
+    # lazy="selectin": always load product and vulnerability with the incident (needed for async)
+    product: Mapped[Product] = relationship(lazy="selectin")
+    vulnerability: Mapped[Vulnerability] = relationship(lazy="selectin")

@@ -1,3 +1,4 @@
+"""The AI agent itself: model + tools + system prompt, run by LangChain's agent loop."""
 from langchain.agents import create_agent
 from langchain_core.messages import AIMessage
 
@@ -17,19 +18,11 @@ Rules:
   Always cite the source, e.g. "(CRA Article 14)". If the passages don't answer the question, say you couldn't find it in the CRA text.
 - For questions that combine our data and the law (e.g. "what must we report for Shop Backend?"), use both kinds of tools.
 - Only run scan_product when the user clearly asks for a new scan.
+- Politely refuse questions that have nothing to do with product security or the CRA.
 - Keep answers short and clear. Use bullet points for lists."""
 
 
-RATE_LIMIT_MESSAGE = "The AI model's usage limit is reached (Gemini free tier). Please try again later."
-
-
-def is_rate_limit_error(error: Exception) -> bool:
-    """Gemini answers HTTP 429 / RESOURCE_EXHAUSTED when a quota is used up."""
-    text = str(error)
-    return "429" in text or "RESOURCE_EXHAUSTED" in text
-
-
-def run_agent(message: str, role: str, history: list[dict] | None = None) -> dict:
+async def run_agent(message: str, role: str, history: list[dict] | None = None) -> dict:
     """Run the agent loop once and return the final answer and the tools it used.
 
     history: earlier messages as [{"role": "user" | "assistant", "content": "..."}]
@@ -43,8 +36,8 @@ def run_agent(message: str, role: str, history: list[dict] | None = None) -> dic
     messages = list(history or [])
     messages.append({"role": "user", "content": message})
 
-    # invoke() runs the full loop: model -> tool -> model -> ... -> final answer
-    result = agent.invoke({"messages": messages})
+    # ainvoke() runs the full loop: model -> tool -> model -> ... -> final answer
+    result = await agent.ainvoke({"messages": messages})
 
     tools_used = []
     for msg in result["messages"]:

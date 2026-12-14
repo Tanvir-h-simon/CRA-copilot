@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends, File, Query, UploadFile, status
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.session import get_db
-from app.modules.auth.dependencies import get_current_user, require_roles
+from app.db.session import get_async_db
+from app.modules.auth.dependencies import get_current_user, require_admin, require_engineer
 from app.modules.auth.models import User
 from app.modules.products import services
+from app.modules.products.dependencies import get_product_or_404
+from app.modules.products.models import Product
 from app.modules.products.schemas import (
     ComponentRead,
     ProductCreate,
@@ -17,69 +19,68 @@ router = APIRouter(prefix="/products", tags=["products"])
 
 
 @router.post("", response_model=ProductRead, status_code=status.HTTP_201_CREATED)
-def create_product(
+async def create_product(
     data: ProductCreate,
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_roles("admin")),
+    db: AsyncSession = Depends(get_async_db),
+    admin: User = Depends(require_admin),
 ):
-    return services.create_product(db, data, owner_id=admin.id)
+    return await services.create_product(db, data, owner_id=admin.id)
 
 
 @router.get("", response_model=list[ProductRead])
-def list_products(
+async def list_products(
     search: str | None = None,
     on_eu_market: bool | None = None,
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_async_db),
     user: User = Depends(get_current_user),
 ):
-    return services.list_products(db, search, on_eu_market, skip, limit)
+    return await services.list_products(db, search, on_eu_market, skip, limit)
 
 
 @router.get("/{product_id}", response_model=ProductRead)
-def get_product(
-    product_id: int,
-    db: Session = Depends(get_db),
+async def get_product(
+    product: Product = Depends(get_product_or_404),
     user: User = Depends(get_current_user),
 ):
-    return services.get_product_or_404(db, product_id)
+    return product
 
 
 @router.patch("/{product_id}", response_model=ProductRead)
-def update_product(
-    product_id: int,
+async def update_product(
     data: ProductUpdate,
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_roles("admin")),
+    product: Product = Depends(get_product_or_404),
+    db: AsyncSession = Depends(get_async_db),
+    admin: User = Depends(require_admin),
 ):
-    return services.update_product(db, product_id, data)
+    return await services.update_product(db, product, data)
 
 
 @router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_product(
-    product_id: int,
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_roles("admin")),
+async def delete_product(
+    product: Product = Depends(get_product_or_404),
+    db: AsyncSession = Depends(get_async_db),
+    admin: User = Depends(require_admin),
 ):
-    services.delete_product(db, product_id)
+    await services.delete_product(db, product)
 
 
 @router.get("/{product_id}/components", response_model=list[ComponentRead])
-def list_components(
-    product_id: int,
-    db: Session = Depends(get_db),
+async def list_components(
+    product: Product = Depends(get_product_or_404),
+    db: AsyncSession = Depends(get_async_db),
     user: User = Depends(get_current_user),
 ):
-    return services.list_components(db, product_id)
+    return await services.list_components(db, product)
 
 
 @router.post("/{product_id}/sbom", response_model=SbomUploadResult)
-def upload_sbom(
-    product_id: int,
+async def upload_sbom(
     file: UploadFile = File(...),
-    db: Session = Depends(get_db),
-    user: User = Depends(require_roles("admin", "security_engineer")),
+    product: Product = Depends(get_product_or_404),
+    db: AsyncSession = Depends(get_async_db),
+    user: User = Depends(require_engineer),
 ):
-    content = file.file.read()
-    return services.upload_sbom(db, product_id, content)
+    content = await file.read()
+    return await services.upload_sbom(db, product, content)

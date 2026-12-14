@@ -1,11 +1,14 @@
+import asyncio
+
 import httpx
 from cvss import CVSS3, CVSS4
 
 OSV_API_URL = "https://api.osv.dev/v1"
 TIMEOUT_SECONDS = 30.0
+MAX_PARALLEL = 10
 
 
-def query_batch(packages: list[tuple[str, str]], ecosystem: str = "PyPI") -> list[list[str]]:
+async def query_batch(packages: list[tuple[str, str]], ecosystem: str = "PyPI") -> list[list[str]]:
     """For each (name, version) pair, return the list of OSV IDs that affect it."""
     queries = []
     for name, version in packages:
@@ -13,11 +16,8 @@ def query_batch(packages: list[tuple[str, str]], ecosystem: str = "PyPI") -> lis
             {"package": {"name": name, "ecosystem": ecosystem}, "version": version}
         )
 
-    response = httpx.post(
-        f"{OSV_API_URL}/querybatch",
-        json={"queries": queries},
-        timeout=TIMEOUT_SECONDS,
-    )
+    async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
+        response = await client.post(f"{OSV_API_URL}/querybatch", json={"queries": queries})
     response.raise_for_status()
 
     results = response.json()["results"]
@@ -28,22 +28,24 @@ def query_batch(packages: list[tuple[str, str]], ecosystem: str = "PyPI") -> lis
     return vuln_ids
 
 
-def get_vulnerability(osv_id: str) -> dict:
-    """Download the full record of one vulnerability."""
-    response = httpx.get(f"{OSV_API_URL}/vulns/{osv_id}", timeout=TIMEOUT_SECONDS)
-    response.raise_for_status()
-    return response.json()
+async def get_vulnerabilities(osv_ids: list[str]) -> dict[str, dict]:
+    """Download many vulnerability records at the same time (async + gather).
 
+    A semaphore allows at most MAX_PARALLEL downloads at once, to be polite to OSV.dev.
+    """
+    semaphore = asyncio.Semaphore(MAX_PARALLEL)
 
-def get_vulnerabilities(osv_ids: list[str]) -> dict[str, dict]:
-    """Download many records, reusing one connection (much faster than many httpx.get calls)."""
-    records = {}
-    with httpx.Client(base_url=OSV_API_URL, timeout=TIMEOUT_SECONDS) as client:
-        for osv_id in osv_ids:
-            response = client.get(f"/vulns/{osv_id}")
-            response.raise_for_status()
-            records[osv_id] = response.json()
-    return records
+    async with httpx.AsyncClient(base_url=OSV_API_URL, timeout=TIMEOUT_SECONDS) as client:
+
+        async def fetch(osv_id: str) -> tuple[str, dict]:
+            async with semaphore:
+                response = await client.get(f"/vulns/{osv_id}")
+                response.raise_for_status()
+                return osv_id, response.json()
+
+        results = await asyncio.gather(*(fetch(osv_id) for osv_id in osv_ids))
+
+    return dict(results)
 
 
 def find_cve_id(data: dict) -> str | None:

@@ -25,47 +25,47 @@ mcp = MCPServer(
 # so it must not be able to start scans or change data.
 
 @mcp.tool()
-def list_products() -> str:
+async def list_products() -> str:
     """List all products with their slug, version and whether they are sold on the EU market."""
-    return tools.list_products.invoke({})
+    return await tools.list_products.ainvoke({})
 
 
 @mcp.tool()
-def find_affected_products(cve_id: str) -> str:
+async def find_affected_products(cve_id: str) -> str:
     """Find which products are affected by a CVE (e.g. "CVE-2023-4863"), with versions, fixed version and KEV status."""
-    return tools.find_affected_products.invoke({"cve_id": cve_id})
+    return await tools.find_affected_products.ainvoke({"cve_id": cve_id})
 
 
 @mcp.tool()
-def list_open_incidents() -> str:
+async def list_open_incidents() -> str:
     """List open EU CRA incidents with the next report due, its deadline (UTC) and hours left."""
-    return tools.list_open_incidents.invoke({})
+    return await tools.list_open_incidents.ainvoke({})
 
 
 @mcp.tool()
-def get_product_security_summary(product_slug: str) -> str:
+async def get_product_security_summary(product_slug: str) -> str:
     """Security overview of one product (slug, e.g. "shop-backend"): findings by severity, KEV CVEs, open incidents."""
-    return tools.get_product_security_summary.invoke({"product_slug": product_slug})
+    return await tools.get_product_security_summary.ainvoke({"product_slug": product_slug})
 
 
 @mcp.tool()
-def search_cra_documents(question: str) -> str:
+async def search_cra_documents(question: str) -> str:
     """Search the official EU Cyber Resilience Act text. Returns relevant passages with their Article; cite them."""
-    return tools.search_cra_documents.invoke({"question": question})
+    return await tools.search_cra_documents.ainvoke({"question": question})
 
 
 # ---------- Resources (data the AI app can read, like a file) ----------
 
 @mcp.resource("cra://incidents/open", mime_type="application/json")
-def open_incidents_resource() -> str:
+async def open_incidents_resource() -> str:
     """All open CRA incidents with their deadlines."""
-    return tools.list_open_incidents.invoke({})
+    return await tools.list_open_incidents.ainvoke({})
 
 
 @mcp.resource("cra://products", mime_type="application/json")
-def products_resource() -> str:
+async def products_resource() -> str:
     """All products of the company."""
-    return tools.list_products.invoke({})
+    return await tools.list_products.ainvoke({})
 
 
 # ---------- Prompts (ready-made instructions the user can pick) ----------

@@ -1,20 +1,21 @@
-"""Tools the AI agent may call. Each tool is a normal Python function.
+"""Tools the AI agent may call. Each tool is a normal (async) Python function.
 
 LangChain's @tool reads the function name, the type hints and the docstring
 and turns them into the JSON schema the LLM sees. The docstring is what the
 model reads to decide WHEN to use a tool, so it is written for the model.
 
 All facts come from our database. The LLM never calculates deadlines itself.
+Tools return JSON text; errors are returned as JSON too, so the model can react to them.
 """
 import json
 from collections import Counter
 
-from fastapi import HTTPException
 from langchain_core.tools import tool
 
-from app.db.session import SessionLocal
+from app.core.exceptions import AppError
+from app.db.session import AsyncSessionLocal
 from app.modules.incidents import services as incidents_services
-from app.modules.knowledge.store import search as search_documents
+from app.modules.knowledge import services as knowledge_services
 from app.modules.products import repositories as products_repositories
 from app.modules.scanner import repositories as scanner_repositories
 from app.modules.scanner import services as scanner_services
@@ -26,11 +27,12 @@ def to_json(data) -> str:
 
 
 @tool
-def list_products() -> str:
+async def list_products() -> str:
     """List all products of the company with their slug, version and whether they are sold on the EU market.
     Use this when the user asks which products exist, or when you need a product slug for another tool."""
-    with SessionLocal() as db:
-        products = products_repositories.list_products(db, None, None, skip=0, limit=100)
+    # Tools are called by the agent, not by FastAPI, so they open their own session
+    async with AsyncSessionLocal() as db:
+        products = await products_repositories.list_products(db, None, None, skip=0, limit=100)
         return to_json([
             {
                 "name": p.name,
@@ -43,13 +45,13 @@ def list_products() -> str:
 
 
 @tool
-def find_affected_products(cve_id: str) -> str:
+async def find_affected_products(cve_id: str) -> str:
     """Find which of our products are affected by a vulnerability, given its CVE ID (for example "CVE-2023-4863").
     Returns the product, the vulnerable package and version, the fixed version, severity,
     whether it is actively exploited (CISA KEV) and the finding status."""
     cve_id = cve_id.strip().upper()
-    with SessionLocal() as db:
-        findings = scanner_repositories.list_findings_by_cve(db, cve_id)
+    async with AsyncSessionLocal() as db:
+        findings = await scanner_repositories.list_findings_by_cve(db, cve_id)
         if not findings:
             return to_json({"cve_id": cve_id, "affected": [], "note": "No product is affected (based on the last scans)."})
         return to_json({
@@ -74,12 +76,12 @@ def find_affected_products(cve_id: str) -> str:
 
 
 @tool
-def list_open_incidents() -> str:
+async def list_open_incidents() -> str:
     """List all open EU Cyber Resilience Act incidents with the next report that is due
     (early_warning, notification or final_report), its deadline and the hours left.
     Negative hours_left means the deadline is already missed. Use this for questions about deadlines or what is urgent."""
-    with SessionLocal() as db:
-        incidents = incidents_services.list_incidents(db, None, None, open_only=True)
+    async with AsyncSessionLocal() as db:
+        incidents = await incidents_services.list_incidents(db, None, None, open_only=True)
         return to_json([
             {
                 "incident_id": i.id,
@@ -97,19 +99,19 @@ def list_open_incidents() -> str:
 
 
 @tool
-def get_product_security_summary(product_slug: str) -> str:
+async def get_product_security_summary(product_slug: str) -> str:
     """Get a security overview of one product (use the product slug, e.g. "shop-backend"):
     number of components, open findings per severity, actively exploited (KEV) vulnerabilities and open incidents."""
-    with SessionLocal() as db:
-        product = products_repositories.get_product_by_slug(db, product_slug)
+    async with AsyncSessionLocal() as db:
+        product = await products_repositories.get_product_by_slug(db, product_slug)
         if product is None:
             return to_json({"error": f"No product with slug '{product_slug}'. Use list_products to see the slugs."})
 
-        components = products_repositories.list_components(db, product.id)
-        findings = scanner_repositories.list_findings(db, product.id, status="open", only_kev=False)
+        components = await products_repositories.list_components(db, product.id)
+        findings = await scanner_repositories.list_findings(db, product.id, status="open", only_kev=False)
         severity_counts = Counter(f.vulnerability.severity for f in findings)
         kev = sorted({f.vulnerability.cve_id for f in findings if f.vulnerability.in_kev})
-        incidents = incidents_services.list_incidents(db, product.id, None, open_only=True)
+        incidents = await incidents_services.list_incidents(db, product.id, None, open_only=True)
 
         return to_json({
             "product": product.name,
@@ -127,35 +129,35 @@ def get_product_security_summary(product_slug: str) -> str:
 
 
 @tool
-def scan_product(product_slug: str) -> str:
+async def scan_product(product_slug: str) -> str:
     """Run a new vulnerability scan for one product (use the product slug, e.g. "shop-backend").
     It checks all components against OSV.dev and CISA KEV and opens CRA incidents if needed.
     Only use this when the user explicitly asks for a new scan. It can take up to a minute."""
-    with SessionLocal() as db:
-        product = products_repositories.get_product_by_slug(db, product_slug)
+    async with AsyncSessionLocal() as db:
+        product = await products_repositories.get_product_by_slug(db, product_slug)
         if product is None:
             return to_json({"error": f"No product with slug '{product_slug}'. Use list_products to see the slugs."})
         try:
-            result = scanner_services.scan_product(db, product.id)
-        except HTTPException as error:
+            result = await scanner_services.scan_product(db, product)
+        except AppError as error:
             return to_json({"error": error.detail})
         return to_json(result.model_dump())
 
 
 @tool
-def search_cra_documents(question: str) -> str:
+async def search_cra_documents(question: str) -> str:
     """Search the official text of the EU Cyber Resilience Act (CRA, Regulation (EU) 2024/2847) for what the law says.
     Use this for legal questions: obligations of manufacturers, reporting rules and what a report must contain,
     definitions, essential cybersecurity requirements (Annex I), support periods, penalties.
     Pass a clear, specific search question in English, e.g. "What must the early warning notification contain?".
     Returns the most relevant passages with their Article or Annex. Cite them in your answer."""
     try:
-        hits = search_documents(question, k=5)
-    except Exception as error:
-        return to_json({"error": f"Document search failed: {error}"})
+        hits = await knowledge_services.search(question, k=5)
+    except AppError as error:
+        return to_json({"error": f"Document search failed: {error.detail}"})
     if not hits:
         return to_json({"results": [], "note": "No documents are indexed yet. Run scripts.ingest_docs."})
-    return to_json({"results": hits})
+    return to_json({"results": [hit.model_dump() for hit in hits]})
 
 
 READ_TOOLS = [

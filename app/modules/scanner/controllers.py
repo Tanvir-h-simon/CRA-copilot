@@ -1,10 +1,14 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.session import get_db
-from app.modules.auth.dependencies import get_current_user, require_roles
+from app.db.session import get_async_db
+from app.modules.auth.dependencies import get_current_user, require_engineer
 from app.modules.auth.models import User
+from app.modules.products.dependencies import get_product_or_404
+from app.modules.products.models import Product
 from app.modules.scanner import services
+from app.modules.scanner.dependencies import get_finding_or_404
+from app.modules.scanner.models import Finding
 from app.modules.scanner.schemas import (
     FindingRead,
     FindingStatus,
@@ -16,30 +20,30 @@ router = APIRouter(tags=["scanner"])
 
 
 @router.post("/products/{product_id}/scan", response_model=ScanResult)
-def scan_product(
-    product_id: int,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_roles("admin", "security_engineer")),
+async def scan_product(
+    product: Product = Depends(get_product_or_404),
+    db: AsyncSession = Depends(get_async_db),
+    user: User = Depends(require_engineer),
 ):
-    return services.scan_product(db, product_id)
+    return await services.scan_product(db, product)
 
 
 @router.get("/products/{product_id}/findings", response_model=list[FindingRead])
-def list_findings(
-    product_id: int,
+async def list_findings(
     status: FindingStatus | None = None,
     only_kev: bool = False,
-    db: Session = Depends(get_db),
+    product: Product = Depends(get_product_or_404),
+    db: AsyncSession = Depends(get_async_db),
     user: User = Depends(get_current_user),
 ):
-    return services.list_findings(db, product_id, status, only_kev)
+    return await services.list_findings(db, product, status, only_kev)
 
 
 @router.patch("/findings/{finding_id}", response_model=FindingRead)
-def update_finding(
-    finding_id: int,
+async def update_finding(
     data: FindingStatusUpdate,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_roles("admin", "security_engineer")),
+    finding: Finding = Depends(get_finding_or_404),
+    db: AsyncSession = Depends(get_async_db),
+    user: User = Depends(require_engineer),
 ):
-    return services.update_finding_status(db, finding_id, data.status)
+    return await services.update_finding_status(db, finding, data.status)

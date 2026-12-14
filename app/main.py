@@ -14,6 +14,7 @@ from app.modules.products.controllers import router as products_router
 from app.modules.scanner.controllers import router as scanner_router
 from app.modules.incidents.controllers import router as incidents_router
 from app.modules.chat.controllers import router as chat_router
+from app.modules.knowledge.controllers import router as knowledge_router
 
 # MCP over HTTP is only switched on when MCP_API_KEY is set in .env
 mcp_http_app = build_mcp_http_app() if settings.mcp_api_key else None
@@ -37,11 +38,13 @@ app.include_router(products_router, prefix="/api/v1")
 app.include_router(scanner_router, prefix="/api/v1")
 app.include_router(incidents_router, prefix="/api/v1")
 app.include_router(chat_router, prefix="/api/v1")
+app.include_router(knowledge_router, prefix="/api/v1")
 
 if mcp_http_app is not None:
     app.mount("/mcp", mcp_http_app)
 
+
 @app.get("/api/v1/health", tags=["health"])
 async def health(db: AsyncSession = Depends(get_async_db)):
     await db.execute(text("SELECT 1"))
-    return {"status": "ok", "database": "ok"}
+    return {"status": "ok", "database": "ok"}

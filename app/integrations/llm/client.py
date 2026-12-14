@@ -37,3 +37,9 @@ def get_embeddings() -> GoogleGenerativeAIEmbeddings:
             output_dimensionality=settings.embedding_dimensions,
         )
     return _embeddings
+
+
+def is_rate_limit_error(error: Exception) -> bool:
+    """Gemini answers HTTP 429 / RESOURCE_EXHAUSTED when a quota is used up."""
+    text = str(error)
+    return "429" in text or "RESOURCE_EXHAUSTED" in text

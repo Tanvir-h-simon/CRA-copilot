@@ -1,28 +1,28 @@
 from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.products.models import Component, Product
 from app.modules.products.schemas import ProductCreate, ProductUpdate
 
 
-def create_product(db: Session, data: ProductCreate, owner_id: int) -> Product:
+async def create_product(db: AsyncSession, data: ProductCreate, owner_id: int) -> Product:
     product = Product(**data.model_dump(), owner_id=owner_id)
     db.add(product)
-    db.commit()
-    db.refresh(product)
+    await db.commit()
+    await db.refresh(product)
     return product
 
 
-def get_product(db: Session, product_id: int) -> Product | None:
-    return db.get(Product, product_id)
+async def get_product(db: AsyncSession, product_id: int) -> Product | None:
+    return await db.get(Product, product_id)
 
 
-def get_product_by_slug(db: Session, slug: str) -> Product | None:
-    return db.scalar(select(Product).where(Product.slug == slug))
+async def get_product_by_slug(db: AsyncSession, slug: str) -> Product | None:
+    return await db.scalar(select(Product).where(Product.slug == slug))
 
 
-def list_products(
-    db: Session,
+async def list_products(
+    db: AsyncSession,
     search: str | None,
     on_eu_market: bool | None,
     skip: int,
@@ -34,40 +34,45 @@ def list_products(
     if on_eu_market is not None:
         query = query.where(Product.on_eu_market == on_eu_market)
     query = query.order_by(Product.id).offset(skip).limit(limit)
-    return list(db.scalars(query))
+    result = await db.scalars(query)
+    return list(result)
 
 
-def update_product(db: Session, product: Product, data: ProductUpdate) -> Product:
+async def update_product(db: AsyncSession, product: Product, data: ProductUpdate) -> Product:
     for field, value in data.model_dump(exclude_unset=True).items():
         setattr(product, field, value)
-    db.commit()
-    db.refresh(product)
+    await db.commit()
+    await db.refresh(product)
     return product
 
 
-def delete_product(db: Session, product: Product) -> None:
-    db.delete(product)
-    db.commit()
+async def delete_product(db: AsyncSession, product: Product) -> None:
+    await db.delete(product)
+    await db.commit()
 
 
-def list_components(db: Session, product_id: int) -> list[Component]:
+async def list_components(db: AsyncSession, product_id: int) -> list[Component]:
     query = (
         select(Component)
         .where(Component.product_id == product_id)
         .order_by(Component.package_name)
     )
-    return list(db.scalars(query))
+    result = await db.scalars(query)
+    return list(result)
 
 
-def replace_components(db: Session, product_id: int, packages: list[tuple[str, str]]) -> None:
-    db.execute(delete(Component).where(Component.product_id == product_id))
+async def replace_components(
+    db: AsyncSession, product_id: int, packages: list[tuple[str, str]]
+) -> None:
+    await db.execute(delete(Component).where(Component.product_id == product_id))
     for name, version in packages:
-        component = Component(
-            product_id=product_id,
-            package_name=name,
-            version=version,
-            ecosystem="PyPI",
-            is_direct=True,
+        db.add(
+            Component(
+                product_id=product_id,
+                package_name=name,
+                version=version,
+                ecosystem="PyPI",
+                is_direct=True,
+            )
         )
-        db.add(component)
-    db.commit()
+    await db.commit()

@@ -42,5 +42,7 @@ class Finding(Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
-    component: Mapped[Component] = relationship()
-    vulnerability: Mapped[Vulnerability] = relationship()
+    # lazy="selectin": load component and vulnerability together with the finding
+    # (async SQLAlchemy can't load them later on attribute access)
+    component: Mapped[Component] = relationship(lazy="selectin")
+    vulnerability: Mapped[Vulnerability] = relationship(lazy="selectin")
