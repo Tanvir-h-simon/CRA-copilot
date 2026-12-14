@@ -219,6 +219,9 @@ main { padding: 30px max(4vw, 16px) 60px; max-width: 1320px; margin: 0 auto; }
 .login-card h2 { font-size: 30px; margin-bottom: 10px; }
 .login-card label { font-size: 14px; color: var(--muted); margin-top: 6px; }
 .login-card .btn { margin-top: 14px; }
+.login-card .login-or + .btn { margin-top: 0; }
+.login-or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; margin: 6px 0; }
+.login-or::before, .login-or::after { content: ""; flex: 1; height: 1px; background: var(--field); }
 
 /* Toasts */
 .toasts { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; z-index: 60; width: min(480px, calc(100% - 32px)); }

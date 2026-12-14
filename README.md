@@ -169,7 +169,7 @@ uv run python -m scripts.seed_demo
 uv run python -m scripts.ingest_docs
 ```
 
-`seed_demo` creates the admin account `admin@cra.dev` with the password `admin12345` (unless an admin already exists), three demo products with deliberately outdated dependencies, and scans them. It is safe to run again. `ingest_docs` indexes `data/docs/cra-regulation-2024-2847.pdf` for retrieval and takes a few minutes on the free Gemini tier.
+`seed_demo` creates the admin account `admin@cra.dev` (unless an admin already exists), the demo account `demo@cra.dev` with the password `cra-demo-2026` and the security engineer role, three demo products with deliberately outdated dependencies, and scans them. The admin password comes from `SEED_ADMIN_PASSWORD`; when that is empty, a random password is generated and printed once. Running the script again resets the demo account and refreshes the demo data, and with `SEED_ADMIN_PASSWORD` set it also updates the admin password. `ingest_docs` indexes `data/docs/cra-regulation-2024-2847.pdf` for retrieval and takes a few minutes on the free Gemini tier.
 
 ### Run without Docker for the API
 
@@ -181,6 +181,20 @@ uv sync
 uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 ```
+
+### Deploy on Render
+
+1. Create a PostgreSQL database on Render (PostgreSQL 17, same region as the web service).
+2. Create a web service from this repository with the Docker runtime. The container applies the migrations on every start and listens on Render's `PORT`.
+3. Set the environment variables `DATABASE_URL` (the database's internal URL), `JWT_SECRET_KEY`, `LLM_API_KEY`, `MCP_API_KEY` and `ALLOW_REGISTRATION=false`.
+4. Load the data from your machine against the database's external URL:
+
+```bash
+DATABASE_URL="<external database URL>" SEED_ADMIN_PASSWORD="<strong password>" uv run python -m scripts.seed_demo
+DATABASE_URL="<external database URL>" uv run python -m scripts.ingest_docs
+```
+
+The login page then offers **Try the demo**, which signs in with the demo account. Visitors can scan, triage findings and use the agent, but cannot delete products or manage users.
 
 ## Configuration
 
@@ -198,11 +212,13 @@ All settings are read from environment variables or the `.env` file.
 | `EMBEDDING_DIMENSIONS` | no | Default `768` |
 | `RAG_COLLECTION` | no | Vector collection name, default `cra_docs` |
 | `MCP_API_KEY` | no | Enables MCP over HTTP at `/mcp` when set |
+| `ALLOW_REGISTRATION` | no | Default `true`. With `false`, only the first account can register itself |
+| `SEED_ADMIN_PASSWORD` | no | Admin password used by `scripts/seed_demo.py` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Docker only | Used by Docker Compose to create the database |
 
 ## Users and roles
 
-The first account that registers becomes the admin. Every account after that starts as a viewer, and an admin can change roles.
+The first account that registers becomes the admin. Every account after that starts as a viewer, and an admin can change roles. On a public deployment, set `ALLOW_REGISTRATION=false` so that strangers cannot create accounts; the demo account from `seed_demo` covers visitors.
 
 | Action | Viewer | Security engineer | Admin |
 | --- | :---: | :---: | :---: |
@@ -217,7 +233,7 @@ All endpoints are under `/api/v1`. Protected endpoints expect `Authorization: Be
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `POST` | `/auth/register` | Create an account |
+| `POST` | `/auth/register` | Create an account (only the first one when `ALLOW_REGISTRATION=false`) |
 | `POST` | `/auth/login` | Get an access token (form fields `username` and `password`) |
 | `GET` | `/auth/me` | Current user |
 | `GET` | `/auth/users` | List users (admin) |
@@ -245,7 +261,7 @@ Errors always have the form `{"detail": "..."}` with a matching status code: 400
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:8000/api/v1/auth/login \
-  -d "username=admin@cra.dev&password=admin12345" | jq -r .access_token)
+  -d "username=demo@cra.dev&password=cra-demo-2026" | jq -r .access_token)
 
 curl -s -X POST http://localhost:8000/api/v1/chat \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -277,7 +293,7 @@ The MCP server exposes five read-only tools (`list_products`, `find_affected_pro
 
 | Command | Purpose |
 | --- | --- |
-| `uv run python -m scripts.seed_demo` | Demo admin, products, SBOMs and scans |
+| `uv run python -m scripts.seed_demo` | Admin and demo accounts, demo products, SBOMs and scans |
 | `uv run python -m scripts.ingest_docs` | Index the documents in `data/docs` for retrieval |
 | `uv run python -m scripts.ask_agent "question" [role]` | Ask the agent from the terminal, optionally as `viewer` |
 | `uv run python -m scripts.rag_search "question"` | Show what retrieval returns for a question |

@@ -39,3 +39,10 @@ async def update_user_role(db: AsyncSession, user: User, role: str) -> User:
     await db.commit()
     await db.refresh(user)
     return user
+
+
+async def update_user_password(db: AsyncSession, user: User, password_hash: str) -> User:
+    user.password_hash = password_hash
+    await db.commit()
+    await db.refresh(user)
+    return user

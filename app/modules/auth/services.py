@@ -1,5 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, UnauthorizedError
 from app.core.security import create_access_token, hash_password, verify_password
 from app.modules.auth import repositories
@@ -13,8 +14,12 @@ async def register_user(db: AsyncSession, data: UserCreate) -> User:
     if await repositories.get_user_by_email(db, email) is not None:
         raise ConflictError("Email already registered")
 
+    is_first_user = await repositories.count_users(db) == 0
+    if not is_first_user and not settings.allow_registration:
+        raise ForbiddenError("Registration is closed. Ask an admin for an account")
+
     # The first account bootstraps the system as admin
-    role = "admin" if await repositories.count_users(db) == 0 else "viewer"
+    role = "admin" if is_first_user else "viewer"
 
     return await repositories.create_user(db, email, hash_password(data.password), role)
 

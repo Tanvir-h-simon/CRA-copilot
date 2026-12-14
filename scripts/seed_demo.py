@@ -1,9 +1,14 @@
-"""Create a demo admin and demo products, upload their SBOMs and scan them. Idempotent."""
+"""Create the admin and demo accounts and demo products, upload their SBOMs and scan them.
+
+Idempotent: running it again resets the demo account and refreshes the demo data.
+"""
 
 import asyncio
+import secrets
 import time
 
 import app.main  # noqa: F401  registers all models
+from app.core.config import settings
 from app.core.security import hash_password
 from app.db.session import AsyncSessionLocal, async_engine
 from app.modules.auth import repositories as auth_repositories
@@ -15,7 +20,11 @@ from app.modules.products.schemas import ProductCreate
 from app.modules.scanner import services as scanner_services
 
 ADMIN_EMAIL = "admin@cra.dev"
-ADMIN_PASSWORD = "admin12345"
+
+# Public on purpose: the login page offers it as "Try the demo"
+DEMO_EMAIL = "demo@cra.dev"
+DEMO_PASSWORD = "cra-demo-2026"
+DEMO_ROLE = "security_engineer"
 
 DEMO_PRODUCTS = [
     {
@@ -45,18 +54,38 @@ DEMO_PRODUCTS = [
 async def get_or_create_admin(db) -> User:
     admin = await auth_repositories.get_first_admin(db)
     if admin is not None:
-        print(f"Admin user: {admin.email} (already exists)")
+        if settings.seed_admin_password:
+            await auth_repositories.update_user_password(
+                db, admin, hash_password(settings.seed_admin_password)
+            )
+            print(f"Admin user: {admin.email} (password updated from SEED_ADMIN_PASSWORD)")
+        else:
+            print(f"Admin user: {admin.email} (already exists)")
         return admin
-    admin = await auth_repositories.create_user(
-        db, ADMIN_EMAIL, hash_password(ADMIN_PASSWORD), "admin"
-    )
-    print(f"Admin user created: {ADMIN_EMAIL} / {ADMIN_PASSWORD}")
+
+    password = settings.seed_admin_password or secrets.token_urlsafe(12)
+    admin = await auth_repositories.create_user(db, ADMIN_EMAIL, hash_password(password), "admin")
+    print(f"Admin user created: {ADMIN_EMAIL} / {password}")
+    if not settings.seed_admin_password:
+        print("  Save this password now, it is not shown again.")
     return admin
+
+
+async def reset_demo_user(db) -> None:
+    user = await auth_repositories.get_user_by_email(db, DEMO_EMAIL)
+    if user is None:
+        await auth_repositories.create_user(db, DEMO_EMAIL, hash_password(DEMO_PASSWORD), DEMO_ROLE)
+        print(f"Demo user created: {DEMO_EMAIL} / {DEMO_PASSWORD} ({DEMO_ROLE})")
+        return
+    await auth_repositories.update_user_password(db, user, hash_password(DEMO_PASSWORD))
+    await auth_repositories.update_user_role(db, user, DEMO_ROLE)
+    print(f"Demo user reset: {DEMO_EMAIL} / {DEMO_PASSWORD} ({DEMO_ROLE})")
 
 
 async def main() -> None:
     async with AsyncSessionLocal() as db:
         admin = await get_or_create_admin(db)
+        await reset_demo_user(db)
 
         for demo in DEMO_PRODUCTS:
             product = await products_repositories.get_product_by_slug(db, demo["slug"])

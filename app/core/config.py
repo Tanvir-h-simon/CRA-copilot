@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     # Empty disables the MCP HTTP endpoint at /mcp
     mcp_api_key: str = ""
 
+    # With false, only the very first account can register itself
+    allow_registration: bool = True
+
+    # Used by scripts/seed_demo.py; empty generates a random password
+    seed_admin_password: str = ""
+
     @field_validator("database_url")
     @classmethod
     def use_psycopg_driver(cls, url: str) -> str:

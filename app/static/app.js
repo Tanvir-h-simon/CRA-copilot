@@ -115,6 +115,13 @@ $("login-form").addEventListener("submit", async (event) => {
   }
 });
 
+// Public demo account created by scripts/seed_demo.py
+$("demo-login").addEventListener("click", () => {
+  $("login-email").value = "demo@cra.dev";
+  $("login-password").value = "cra-demo-2026";
+  $("login-form").requestSubmit();
+});
+
 function logout() {
   token = null;
   me = null;
