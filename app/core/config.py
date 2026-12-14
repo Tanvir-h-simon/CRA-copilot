@@ -30,4 +30,9 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env")
 
+    @property
+    def async_database_url(self) -> str:
+        """Same database, async driver: postgresql+psycopg://... -> postgresql+asyncpg://..."""
+        return self.database_url.replace("+psycopg", "+asyncpg")
+
 settings = Settings()

@@ -2,10 +2,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from sqlalchemy import text
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.db.session import get_db
+from app.core.error_handlers import register_exception_handlers
+from app.db.session import get_async_db
 from app.mcp_http import build_mcp_http_app
 from app.mcp_server import mcp
 from app.modules.auth.controllers import router as auth_router
@@ -29,6 +30,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
+register_exception_handlers(app)
 
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(products_router, prefix="/api/v1")
@@ -39,7 +41,7 @@ app.include_router(chat_router, prefix="/api/v1")
 if mcp_http_app is not None:
     app.mount("/mcp", mcp_http_app)
 
-@app.get("/health")
-def health(db: Session = Depends(get_db)):
-    db.execute(text("SELECT 1"))
+@app.get("/api/v1/health", tags=["health"])
+async def health(db: AsyncSession = Depends(get_async_db)):
+    await db.execute(text("SELECT 1"))
     return {"status": "ok", "database": "ok"}
