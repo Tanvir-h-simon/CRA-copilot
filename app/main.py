@@ -1,6 +1,9 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +18,8 @@ from app.modules.scanner.controllers import router as scanner_router
 from app.modules.incidents.controllers import router as incidents_router
 from app.modules.chat.controllers import router as chat_router
 from app.modules.knowledge.controllers import router as knowledge_router
+
+STATIC_DIR = Path(__file__).parent / "static"
 
 # MCP over HTTP is only switched on when MCP_API_KEY is set in .env
 mcp_http_app = build_mcp_http_app() if settings.mcp_api_key else None
@@ -42,6 +47,14 @@ app.include_router(knowledge_router, prefix="/api/v1")
 
 if mcp_http_app is not None:
     app.mount("/mcp", mcp_http_app)
+
+# Frontend: plain HTML/CSS/JS files, served by FastAPI itself
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+@app.get("/", include_in_schema=False)
+async def frontend():
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 @app.get("/api/v1/health", tags=["health"])

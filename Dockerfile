@@ -18,14 +18,15 @@ ENV UV_COMPILE_BYTECODE=1 \
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
-# 2. Then copy the code
+# 2. Then copy the code. The app only reads its files, so root can own them
+#    (changing the owner of every file with chown -R made the build very slow).
 COPY . .
 
 # Use the virtual environment uv created
 ENV PATH="/app/.venv/bin:$PATH"
 
 # Run as a normal user, not root
-RUN useradd --create-home appuser && chown -R appuser /app
+RUN useradd --create-home appuser
 USER appuser
 
 EXPOSE 8000
